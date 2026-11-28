@@ -302,12 +302,14 @@ def generate_audio_and_subtitles(
 
         print(f"Narration audio {scene_index}/{total_scenes}: {scene_id}", flush=True)
         if force_regenerate or not cache_is_current:
-            for stale_path in (mp3_path, wav_path):
-                if stale_path.exists():
-                    stale_path.unlink()
+            # Preserve the previous recording until a replacement MP3 is complete.
+            # _synthesize writes to a temporary file and atomically replaces the MP3.
             _run_async_safely(_synthesize(narration_text, mp3_path, selected_voice))
-            if not mp3_path.is_file() or mp3_path.stat().st_size <= 256:
+            if not mp3_path.is_file() or mp3_path.stat().st_size <= 256 or not _has_audio_stream(mp3_path):
                 raise RuntimeError(f"Edge TTS did not produce valid narration for {scene_id}.")
+            # The old WAV no longer matches the newly replaced MP3; rebuild it below.
+            if wav_path.exists():
+                wav_path.unlink()
             regenerated_audio_scenes.append(scene_id)
         else:
             reused_audio_scenes.append(scene_id)

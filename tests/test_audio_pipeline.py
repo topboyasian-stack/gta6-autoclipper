@@ -77,6 +77,8 @@ class AudioPipelineTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / "scene_001.mp3"
+            previous_recording = b"previous-valid-recording" * 40
+            target.write_bytes(previous_recording)
             with patch.dict("sys.modules", {"edge_tts": fake_edge_tts}):
                 with self.assertRaisesRegex(ValueError, "Invalid voice identifier"):
                     asyncio.run(self.audio._synthesize(
@@ -84,7 +86,7 @@ class AudioPipelineTests(unittest.TestCase):
                     ))
 
             self.assertEqual(len(attempts), 1)
-            self.assertFalse(target.exists())
+            self.assertEqual(target.read_bytes(), previous_recording)
             self.assertFalse((Path(directory) / ".scene_001.pending.mp3").exists())
 
     def test_completed_scenes_are_checkpointed_and_reused_after_later_scene_fails(self):
