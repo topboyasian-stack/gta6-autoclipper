@@ -61,6 +61,8 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--no-subtitles", action="store_true", help="Create audio only; skip Whisper")
     parser.add_argument("--no-audio", action="store_true", help="Plan and prepare Flow manifests only")
     parser.add_argument("--force-plan", action="store_true", help="Back up and replace an existing episode.json")
+    parser.add_argument("--force-audio", action="store_true", help="Regenerate every scene narration recording even when its script cache matches")
+    parser.add_argument("--scene-pause-seconds", type=float, default=0.18, help="Controlled silence between narration scenes (default 0.18 seconds)")
     return parser
 
 
@@ -104,6 +106,7 @@ def _prepare(args) -> dict:
         results["audio"] = audio.generate_audio_and_subtitles(
             output_dir, voice=args.voice, whisper_model_name=args.whisper_model or WHISPER_MODEL,
             make_subtitles=not args.no_subtitles, whisper_device=args.whisper_device,
+            force_regenerate=args.force_audio, scene_pause_seconds=args.scene_pause_seconds,
         )
     else:
         print("Stage 3/4: narration and captions were skipped by request.", flush=True)
@@ -136,6 +139,7 @@ def main(argv: list[str] | None = None) -> int:
         result = audio.generate_audio_and_subtitles(
             args.output.resolve(), voice=args.voice, whisper_model_name=args.whisper_model or WHISPER_MODEL,
             make_subtitles=not args.no_subtitles, whisper_device=args.whisper_device,
+            force_regenerate=args.force_audio, scene_pause_seconds=args.scene_pause_seconds,
         )
     elif stage == "flow-pack":
         flow_pack = _load_numbered_stage("04_flow_pack.py", "mystery_flow_pack_stage")
