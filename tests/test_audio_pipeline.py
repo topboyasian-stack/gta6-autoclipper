@@ -1,0 +1,156 @@
+import asyncio
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import ModuleType
+from unittest.mock import AsyncMock, patch
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load_audio_module():
+    path = ROOT / "pipeline" / "03_audio.py"
+    spec = importlib.util.spec_from_file_location("test_mystery_audio_stage", path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Could not import pipeline/03_audio.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class AudioPipelineTests(unittest.TestCase):
+    def setUp(self):
+        self.audio = load_audio_module()
+
+    def test_synthesize_retries_no_audio_received_and_atomically_saves_audio(self):
+        class NoAudioReceived(Exception):
+            pass
+
+        attempts = []
+
+        class FakeCommunicate:
+            def __init__(self, text, voice, rate, pitch):
+                self.text = text
+                self.voice = voice
+
+            async def save(self, path):
+                attempts.append((self.text, self.voice))
+                if len(attempts) == 1:
+                    raise NoAudioReceived("No audio was received.")
+                Path(path).write_bytes(b"valid-mp3-data" * 40)
+
+        fake_edge_tts = ModuleType("edge_tts")
+        fake_edge_tts.Communicate = FakeCommunicate
+
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "scene_001.mp3"
+            with (
+                patch.dict("sys.modules", {"edge_tts": fake_edge_tts}),
+                patch.object(self.audio, "_has_audio_stream", return_value=True),
+                patch.object(self.audio.asyncio, "sleep", new_callable=AsyncMock) as sleep,
+            ):
+                asyncio.run(self.audio._synthesize(
+                    "A stable narration.", target, "en-US-AndrewMultilingualNeural"
+                ))
+
+            self.assertEqual(len(attempts), 2)
+            self.assertEqual(target.read_bytes(), b"valid-mp3-data" * 40)
+            self.assertFalse((Path(directory) / ".scene_001.pending.mp3").exists())
+            sleep.assert_awaited_once_with(self.audio.TTS_RETRY_BASE_DELAY_SECONDS)
+
+    def test_synthesize_does_not_retry_non_transient_request_errors(self):
+        attempts = []
+
+        class FakeCommunicate:
+            def __init__(self, **kwargs):
+                pass
+
+            async def save(self, path):
+                attempts.append(path)
+                raise ValueError("Invalid voice identifier")
+
+        fake_edge_tts = ModuleType("edge_tts")
+        fake_edge_tts.Communicate = FakeCommunicate
+
+        with tempfile.TemporaryDirectory() as directory:
+            target = Path(directory) / "scene_001.mp3"
+            with patch.dict("sys.modules", {"edge_tts": fake_edge_tts}):
+                with self.assertRaisesRegex(ValueError, "Invalid voice identifier"):
+                    asyncio.run(self.audio._synthesize(
+                        "Narration.", target, "not-a-voice"
+                    ))
+
+            self.assertEqual(len(attempts), 1)
+            self.assertFalse(target.exists())
+            self.assertFalse((Path(directory) / ".scene_001.pending.mp3").exists())
+
+    def test_completed_scenes_are_checkpointed_and_reused_after_later_scene_fails(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            (output / "episode.json").write_text(
+                json.dumps({
+                    "scenes": [
+                        {"scene_number": 1, "narration": "First completed scene."},
+                        {"scene_number": 2, "narration": "Second scene that fails once."},
+                    ]
+                }),
+                encoding="utf-8",
+            )
+
+            synth_calls = []
+            fail_second_scene = {"value": True}
+
+            async def fake_synthesize(text, target_mp3, voice):
+                synth_calls.append(text)
+                if text.startswith("Second") and fail_second_scene["value"]:
+                    fail_second_scene["value"] = False
+                    raise RuntimeError("simulated interruption after scene one")
+                target_mp3.write_bytes(b"valid-mp3-data" * 40)
+
+            def fake_run(command):
+                Path(command[-1]).write_bytes(b"valid-wav-data" * 40)
+
+            def has_audio_stream(path):
+                return path.is_file() and path.stat().st_size > 256
+
+            with (
+                patch.object(self.audio, "_synthesize", side_effect=fake_synthesize),
+                patch.object(self.audio, "_run_async_safely", side_effect=lambda coro: asyncio.run(coro)),
+                patch.object(self.audio, "_run", side_effect=fake_run),
+                patch.object(self.audio, "_duration", return_value=1.25),
+                patch.object(self.audio, "_has_audio_stream", side_effect=has_audio_stream),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "simulated interruption"):
+                    self.audio.generate_audio_and_subtitles(
+                        output, voice="en-US-AndrewMultilingualNeural", make_subtitles=False
+                    )
+
+                manifest_path = output / "audio" / "narration_manifest.json"
+                partial_manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                self.assertEqual(
+                    [item["scene_number"] for item in partial_manifest["scenes"]],
+                    [1],
+                )
+
+                synth_calls.clear()
+                result = self.audio.generate_audio_and_subtitles(
+                    output, voice="en-US-AndrewMultilingualNeural", make_subtitles=False
+                )
+
+            self.assertEqual(synth_calls, ["Second scene that fails once."])
+            self.assertEqual(result["reused_audio_scenes"], ["scene_001"])
+            self.assertEqual(result["regenerated_audio_scenes"], ["scene_002"])
+            final_manifest = json.loads(
+                (output / "audio" / "narration_manifest.json").read_text(encoding="utf-8")
+            )
+            self.assertEqual(
+                [item["scene_number"] for item in final_manifest["scenes"]],
+                [1, 2],
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

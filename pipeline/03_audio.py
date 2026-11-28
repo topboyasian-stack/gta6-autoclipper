@@ -15,6 +15,10 @@ from typing import Any, Iterable
 from config import NARRATOR_VOICE, WHISPER_MODEL
 
 
+TTS_MAX_ATTEMPTS = 4
+TTS_RETRY_BASE_DELAY_SECONDS = 1.5
+
+
 def _run(cmd: list[str]) -> None:
     subprocess.run(cmd, check=True, capture_output=True, text=True)
 
@@ -52,11 +56,88 @@ def _srt_time(seconds: float) -> str:
     return f"{hours:02d}:{minutes:02d}:{secs:02d},{milliseconds:03d}"
 
 
+def _is_retryable_tts_error(exc: Exception) -> bool:
+    """Identify transient Edge TTS transport/empty-response failures only."""
+    if type(exc).__name__ == "NoAudioReceived":
+        return True
+
+    message = str(exc).lower()
+    if "no audio was received" in message or "no usable audio was received" in message:
+        return True
+
+    if isinstance(exc, (asyncio.TimeoutError, TimeoutError, ConnectionError)):
+        return True
+
+    status = getattr(exc, "status_code", None) or getattr(exc, "status", None)
+    try:
+        return int(status) in {408, 429, 500, 502, 503, 504}
+    except (TypeError, ValueError):
+        return False
+
+
 async def _synthesize(text: str, target_mp3: Path, voice: str) -> None:
+    """Save one scene atomically, retrying transient empty Edge TTS responses."""
     import edge_tts
 
-    communicate = edge_tts.Communicate(text=text, voice=voice, rate="-5%", pitch="-4Hz")
-    await communicate.save(str(target_mp3))
+    target_mp3.parent.mkdir(parents=True, exist_ok=True)
+    pending_mp3 = target_mp3.with_name(f".{target_mp3.stem}.pending{target_mp3.suffix or '.mp3'}")
+    pending_mp3.unlink(missing_ok=True)
+
+    try:
+        for attempt in range(1, TTS_MAX_ATTEMPTS + 1):
+            pending_mp3.unlink(missing_ok=True)
+            try:
+                communicate = edge_tts.Communicate(
+                    text=text, voice=voice, rate="-5%", pitch="-4Hz"
+                )
+                await communicate.save(str(pending_mp3))
+                if (
+                    not pending_mp3.is_file()
+                    or pending_mp3.stat().st_size <= 256
+                    or not _has_audio_stream(pending_mp3)
+                ):
+                    raise RuntimeError("No usable audio was received from Edge TTS.")
+
+                # Do not expose a partially written response as a completed scene.
+                pending_mp3.replace(target_mp3)
+                return
+            except Exception as exc:
+                pending_mp3.unlink(missing_ok=True)
+                if attempt >= TTS_MAX_ATTEMPTS or not _is_retryable_tts_error(exc):
+                    raise
+
+                delay = TTS_RETRY_BASE_DELAY_SECONDS * (2 ** (attempt - 1))
+                print(
+                    f"Edge TTS returned a transient response for voice {voice} "
+                    f"(attempt {attempt}/{TTS_MAX_ATTEMPTS}: {type(exc).__name__}: {exc}); "
+                    f"retrying in {delay:.1f}s.",
+                    flush=True,
+                )
+                await asyncio.sleep(delay)
+    finally:
+        pending_mp3.unlink(missing_ok=True)
+
+
+def _save_narration_manifest(
+    manifest_path: Path,
+    voice: str,
+    scene_pause_seconds: float,
+    scenes: list[dict],
+) -> None:
+    """Atomically checkpoint completed scene audio so an interrupted run can resume."""
+    payload = {
+        "voice": voice,
+        "voice_provider": "Edge TTS",
+        "audio_pipeline_version": 2,
+        "scene_pause_seconds": scene_pause_seconds,
+        "scenes": scenes,
+    }
+    temporary_path = manifest_path.with_suffix(".tmp")
+    temporary_path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    temporary_path.replace(manifest_path)
 
 
 def _run_async_safely(coroutine) -> None:
@@ -251,14 +332,14 @@ def generate_audio_and_subtitles(
             "audio_pipeline_version": 2,
             "tail_silence_trimmed": True,
         })
+        # Persist each completed scene so a later TTS failure is resume-safe.
+        _save_narration_manifest(
+            manifest_path, selected_voice, scene_pause_seconds, manifest
+        )
 
-    manifest_path.write_text(json.dumps({
-        "voice": selected_voice,
-        "voice_provider": "Edge TTS",
-        "audio_pipeline_version": 2,
-        "scene_pause_seconds": scene_pause_seconds,
-        "scenes": manifest,
-    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _save_narration_manifest(
+        manifest_path, selected_voice, scene_pause_seconds, manifest
+    )
 
     result = {
         "audio_dir": str(audio_dir),
