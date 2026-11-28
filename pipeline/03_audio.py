@@ -17,6 +17,8 @@ from config import NARRATOR_VOICE, WHISPER_MODEL
 
 TTS_MAX_ATTEMPTS = 4
 TTS_RETRY_BASE_DELAY_SECONDS = 1.5
+# Bump this when narration generation/voice provenance changes. Version 3 invalidates old cached scene audio.
+AUDIO_PIPELINE_VERSION = 3
 
 
 def _run(cmd: list[str]) -> None:
@@ -128,7 +130,7 @@ def _save_narration_manifest(
     payload = {
         "voice": voice,
         "voice_provider": "Edge TTS",
-        "audio_pipeline_version": 2,
+        "audio_pipeline_version": AUDIO_PIPELINE_VERSION,
         "scene_pause_seconds": scene_pause_seconds,
         "scenes": scenes,
     }
@@ -294,7 +296,7 @@ def generate_audio_and_subtitles(
         cache_is_current = (
             previous.get("narration_text_sha256") == text_hash
             and previous.get("voice") == selected_voice
-            and previous.get("audio_pipeline_version") == 2
+            and previous.get("audio_pipeline_version") == AUDIO_PIPELINE_VERSION
             and previous.get("tail_silence_trimmed") is True
             and _has_audio_stream(mp3_path)
             and _has_audio_stream(wav_path)
@@ -331,7 +333,7 @@ def generate_audio_and_subtitles(
             "voice": selected_voice,
             "narration_text": narration_text,
             "narration_text_sha256": text_hash,
-            "audio_pipeline_version": 2,
+            "audio_pipeline_version": AUDIO_PIPELINE_VERSION,
             "tail_silence_trimmed": True,
         })
         # Persist each completed scene so a later TTS failure is resume-safe.
