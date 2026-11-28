@@ -33,6 +33,17 @@ def _duration(path: Path) -> float:
         raise RuntimeError(f"Could not read audio duration for {path}") from exc
 
 
+def _has_audio_stream(path: Path) -> bool:
+    if not path.is_file() or path.stat().st_size <= 256 or not shutil.which("ffprobe"):
+        return False
+    result = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "a",
+         "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(path)],
+        check=False, capture_output=True, text=True,
+    )
+    return result.returncode == 0 and "audio" in (result.stdout or "")
+
+
 def _srt_time(seconds: float) -> str:
     milliseconds = max(0, int(round(seconds * 1000)))
     hours, milliseconds = divmod(milliseconds, 3_600_000)
@@ -204,8 +215,8 @@ def generate_audio_and_subtitles(
             and previous.get("voice") == selected_voice
             and previous.get("audio_pipeline_version") == 2
             and previous.get("tail_silence_trimmed") is True
-            and mp3_path.is_file() and mp3_path.stat().st_size > 256
-            and wav_path.is_file() and wav_path.stat().st_size > 256
+            and _has_audio_stream(mp3_path)
+            and _has_audio_stream(wav_path)
         )
 
         print(f"Narration audio {scene_index}/{total_scenes}: {scene_id}", flush=True)
