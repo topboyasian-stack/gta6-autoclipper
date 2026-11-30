@@ -294,7 +294,7 @@ def _validate_explainer_narration(
 
     narrations = [scene.narration.strip() for scene in scenes]
     narration_text = " ".join(narrations)
-    present = set(re.findall(r"\\b(i|we|you)\\b", narration_text.lower()))
+    present = set(re.findall(r"\b(i|we|you)\b", narration_text.lower()))
     missing = sorted({"i", "we", "you"} - present)
 
     issues = []
