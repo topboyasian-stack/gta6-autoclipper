@@ -39,6 +39,7 @@ def _print(payload: Any) -> None:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Modular mystery/sci-fi Shorts production")
     parser.add_argument("--topic", help="One-line premise or episode topic")
+    parser.add_argument("--topic-instructions", default="", help="Additional script/production constraints kept separate from topic metadata")
     parser.add_argument("--output", type=Path, default=ROOT / "output", help="Episode working folder")
     parser.add_argument("--scene-count", type=int, default=DEFAULT_SCENE_COUNT,
                         help="Scenes for the vertical Short (default 8; each planned around 8 seconds)")
@@ -66,7 +67,7 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _plan(topic: str, output_dir: Path, scene_count: int, force: bool) -> dict:
+def _plan(topic: str, output_dir: Path, scene_count: int, force: bool, topic_instructions: str = "") -> dict:
     from pipeline.models import EpisodePackage
     output_dir.mkdir(parents=True, exist_ok=True)
     episode_path = output_dir / "episode.json"
@@ -80,7 +81,9 @@ def _plan(topic: str, output_dir: Path, scene_count: int, force: bool) -> dict:
         backup = output_dir / f"episode.backup.{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json"
         shutil.copy2(episode_path, backup)
     planner = _load_numbered_stage("01_planner.py", "mystery_planner_stage")
-    return planner.generate_episode(topic, output_dir, scene_count=scene_count)
+    return planner.generate_episode(
+        topic, output_dir, scene_count=scene_count, topic_instructions=topic_instructions
+    )
 
 
 def _prepare(args) -> dict:
@@ -89,7 +92,10 @@ def _prepare(args) -> dict:
     results: dict[str, Any] = {}
     if args.topic:
         print("Stage 1/4: planning and validating the episode…", flush=True)
-        results["planning"] = _plan(args.topic, output_dir, args.scene_count, args.force_plan)
+        results["planning"] = _plan(
+            args.topic, output_dir, args.scene_count, args.force_plan,
+            topic_instructions=args.topic_instructions,
+        )
     elif not (output_dir / "episode.json").is_file():
         raise ValueError("Supply --topic for a new episode, or point --output to a folder with episode.json.")
     else:
@@ -129,7 +135,10 @@ def main(argv: list[str] | None = None) -> int:
     elif stage == "plan":
         if not args.topic:
             raise ValueError("--topic is required for --stage plan.")
-        result = _plan(args.topic, args.output.resolve(), args.scene_count, args.force_plan)
+        result = _plan(
+            args.topic, args.output.resolve(), args.scene_count, args.force_plan,
+            topic_instructions=args.topic_instructions,
+        )
     elif stage == "assets":
         assets = _load_numbered_stage("02_assets.py", "mystery_assets_stage")
         result = assets.generate_image_assets(args.output.resolve(), allow_paid=args.allow_paid_images, max_images=args.max_images)
