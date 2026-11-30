@@ -26,8 +26,8 @@ SPEC.loader.exec_module(planner)
 class PipWordBudgetTests(unittest.TestCase):
     def make_payload(self, counts: list[int]) -> dict:
         token_bank = [
-            "I", "notice", "how", "we", "trace", "this", "small", "device",
-            "while", "you", "watch", "its", "shape", "change", "over", "time",
+            "I", "notice", "how", "we", "trace", "you", "this", "small",
+            "device", "while", "watch", "its", "shape", "change", "over", "time",
             "again",
         ]
         lines = [
@@ -122,9 +122,10 @@ class PipWordBudgetTests(unittest.TestCase):
         self.assertIn("7–11 words", prompt)
         self.assertIn("110–116 words", prompt)
         self.assertIn("Count each scene by whitespace-separated spoken words", prompt)
-        self.assertIn("1=9, 2=10, 3=10, 4=10", prompt)
-        self.assertIn("111 words total", prompt)
-        self.assertIn("match its assigned count exactly", prompt)
+        self.assertIn("preferred targets, not exact per-scene allocations", prompt)
+        self.assertIn("must not be rejected or regenerated", prompt)
+        self.assertIn("hard acceptance gate is 7–11 words", prompt)
+        self.assertIn("105–120 words total", prompt)
         self.assertIn("never exceed 120 words", prompt.lower())
 
     def test_repair_prompt_supplies_exact_target_and_per_scene_deltas(self) -> None:
@@ -160,11 +161,18 @@ class PipWordBudgetTests(unittest.TestCase):
         self.assertIn("1:17", str(caught.exception))
         self.assertIn("12:16", str(caught.exception))
 
-    def test_total_must_hit_110_to_116_even_inside_the_safety_gate(self) -> None:
+    def test_total_inside_hard_gate_passes_outside_preferred_target(self) -> None:
         from pipeline.models import EpisodePackage
 
+        # 108 words is below the preferred 110–116 target but inside the hard 105–120 gate.
         package = EpisodePackage.model_validate(self.make_payload([9] * 12))
-        with self.assertRaisesRegex(ValueError, "required 12-scene target is 110–116"):
+        planner._validate_explainer_narration(package, expected_scene_count=12)
+
+    def test_total_outside_hard_gate_still_fails(self) -> None:
+        from pipeline.models import EpisodePackage
+
+        package = EpisodePackage.model_validate(self.make_payload([8] * 4 + [9] * 8))
+        with self.assertRaisesRegex(ValueError, "absolute safety gate is 105–120"):
             planner._validate_explainer_narration(package, expected_scene_count=12)
 
     def test_main_rejects_an_invalid_saved_pip_plan_before_reuse(self) -> None:
