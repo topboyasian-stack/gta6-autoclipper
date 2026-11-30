@@ -15,38 +15,49 @@ from pipeline.models import EpisodePackage
 
 
 REFERENCE_STICK_FLOW_V1 = """
-Vertical 9:16 historical/system-world explainer style. Hand-drawn ink outlines, warm parchment/sepia and muted
-earth tones, subtle cross-hatching and textured shading. Minimalist round-headed stick figures with dot eyes,
-small friendly or neutral expressions, thin stick arms/legs, and simple brown/terracotta tunics or robes;
-occasional muted green/slate accents and simple caps/headwear for supporting characters. Preserve Pip as the
-consistent recurring lead: round white head, dot eyes, terracotta signature hoodie/top, dark slate trousers,
-same proportions and recognizable face; never redesign Pip.
+REFERENCE_STICK_FLOW_V1 — VISUAL + STORY CONTRACT (apply to every episode and all 12 scenes)
 
-GROUNDING & FRAMING: Pip's feet contact a visible floor, dirt path, street, courtyard, deck, platform, or ground
-plane. Never float or stand alone against blank paper. Establish the place with wide/mid shots, then use motivated
-closer framing for work, reading, pointing, or interaction, returning to the environment so spatial geography
-remains clear. Every scene includes distinct foreground, midground, and background depth.
+FORMAT & ART:
+- Vertical 9:16 composition, hand-drawn ink outlines, warm parchment/sepia and muted earth tones,
+  subtle cross-hatching or textured shading; preserve a coherent illustrated world across all scenes.
+- Pip remains the exact recurring lead: round white head, dot eyes, small smile or neutral expression,
+  thin stick arms/legs, muted terracotta signature top/hoodie and dark slate trousers. Do not redesign Pip.
+- Supporting figures use the same minimalist round-headed stick-figure language; vary brown/terracotta
+  tunics or robes, muted green/slate accents, and occasional simple caps/headwear for readable variety.
+- Keep silhouettes simple and expressive, but make the physical world richly specific and inhabited.
 
-LIVING WORLD: Choose a subject-appropriate physical setting such as village huts and paths, palisade settlements,
-campfires, libraries/study halls, streets, workshops, markets, trade routes, map rooms, harbors/docks, stations,
-offices, or public squares. Include at least two visible secondary figures or distinct active background tasks.
-People walk, carry, work, read, write, gather, load, build, or exchange; keep secondary motion alive when Pip pauses.
-Maintain consistent geography, screen direction, light, props, and character clothing across adjoining scenes.
+FRAMING, GROUNDING & MOVEMENT:
+- Pip's feet must visibly meet a physical floor, dirt path, road, courtyard, deck, platform, or other ground plane.
+  Never float, hover, or stand isolated against a blank/plain parchment sheet.
+- Use clear mobile-first wide and mid shots to establish geography, then motivated close/mid shots for interaction;
+  return to wider/mid environments so the journey and system change remain legible.
+- Every scene gives Pip a purposeful action: walk mid-stride, cross a space, carry, build, read at a table,
+  point while moving, exchange, assemble, open, climb, or interact with another person/object.
+- Even during close-ups or pauses, keep the world alive through moving figures, hands at work, traffic,
+  smoke, sails, animals, tools, flowing water, or another relevant secondary motion.
 
-ACTION & STORY: Pip performs a purposeful action in every scene: mid-stride walking/crossing, carrying, building,
-reading/pointing at a table or scroll, exchanging, assembling, opening, or interacting with people and objects.
-Tell an Evolution & System Shift story across eras/stages: early form or place, limitation/pressure, middle change,
-connection/expansion, transformed state and observational payoff. Narration must be one continuous spoken passage;
-bridge clauses between cuts with temporal/causal/contrast language instead of 12 isolated slide resets.
+LIVING WORLD & DEPTH:
+- Every scene describes foreground, midground, and background separately or unmistakably.
+- Use grounded places that fit the subject: village huts and dirt paths, palisade settlements, campfires,
+  libraries and study halls, streets, workshops, markets, trade routes, map rooms, harbors, docks, stations,
+  offices, public squares, and other historically/technically appropriate environments.
+- Keep at least two visible secondary figures or distinct background activities moving/interacting in the
+  midground/background. Do not make the lead and one prop the entire world.
+- Keep geography, light direction, screen direction, props, clothing, and background activity coherent
+  across adjacent cuts; transitions should feel like a continuous journey through one changing world.
 
-VISUAL INTERLUDES & CAPTIONS: Use a hand-drawn map, route, plan, cross-section, tabletop diagram, or environmental
-comparison where it clarifies a major system shift. Occasional clean chapter/step cards are allowed only at genuine
-stage boundaries; do not force listicles. In final video, captions are bold, high-contrast, single words or short
-phrases, centered in the lower safe zone and clear of faces/hands/action. Add captions in post, never generated
-inside the scene image.
-
-NEGATIVE RULES: no blank/empty background, isolated prop, floating feet, static centered pose, frozen background,
-random costume changes, unrelated scene jumps, split panels, generated lettering, logos, gibberish text, or watermark.
+STORY, PACING & VISUAL BEATS:
+- Show an evolution/system-shift arc, not a row of unrelated textbook slides: early form or place,
+  pressure/limitation, practical middle transition, expansion or connection, and transformed present state.
+- Narration is one continuous spoken passage. Bridge adjacent scenes with clauses and causal/temporal turns;
+  do not restart the explanation or repeat the topic at every cut.
+- Use a map, route, plan, cross-section, workshop/tabletop diagram, or simple environmental comparison when
+  it clarifies a system change. Use occasional clean chapter/step cards only when a genuine stage boundary
+  benefits from a pause; never force a listicle or insert cards that interrupt the story.
+- Captions are added in post: bold, high-contrast, single words or short phrases, centered in the lower safe
+  zone. Keep captions clear of faces, hands, and the main action. Do not generate text inside Flow imagery.
+- No blank backgrounds, empty stages, isolated floating props, static centered posing, cluttered micro-detail,
+  random costume changes, split panels, gibberish text, logos, or watermarks.
 """.strip()
 
 
