@@ -62,7 +62,7 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
 
     def test_timing_recovery_uses_plan_then_prepare_cli_stages(self) -> None:
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-        source = "\\n".join(
+        source = "\n".join(
             "".join(cell.get("source", []))
             if isinstance(cell.get("source", []), list)
             else cell.get("source", "")
