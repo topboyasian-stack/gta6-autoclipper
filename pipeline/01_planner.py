@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from pathlib import Path
 from typing import Any
@@ -76,7 +77,8 @@ dark slate trousers, and hand-drawn ink + soft-watercolor style consistent. Neve
 another video's script or structure.
 """.strip()
         reference_contract = REFERENCE_STICK_FLOW_V1
-        beat_duration = 3.5
+        # ScenePlan requires whole seconds (4–10); measured narration is aligned later.
+        beat_duration = 4
         runtime_rule = "Target finished narration is 39–45 seconds (aim for 42 seconds), with 105–120 spoken words at natural, neutral pace."
         arc_rules = """
 - Tell one continuous evolution story: a striking present-day consequence or question, the clumsy/limited early form,
@@ -118,6 +120,7 @@ ADDITIONAL EPISODE INSTRUCTIONS (constraints only; never copy these into the epi
 
 OUTPUT REQUIREMENTS:
 - Create exactly <<SCENE_COUNT>> scenes, each planned for an approximately <<BEAT_DURATION>>-second beat; final clip timing is separately aligned to measured audio.
+- `duration_seconds` must be a whole-number integer from 4 through 10; never return a fractional duration. For Pip's short explainer, 4 seconds is a planning estimate per visual beat, while measured narration timing is aligned downstream.
 - <<RUNTIME_RULE>>
 - The opening scene must establish a clear visual hook and an unanswered question or surprising consequence in the first 1–2 seconds.
 <<ARC_RULES>>
@@ -159,7 +162,7 @@ JSON OUTPUT SHAPE — return one JSON object with these keys:
      "continuity_anchors": ["string", "string"], "reference_image_prompt": "string"}
   ],
   "scenes": [
-    {"scene_number": 1, "duration_seconds": 8, "scene_title": "string", "narration": "string",
+    {"scene_number": 1, "duration_seconds": <<BEAT_DURATION>>, "scene_title": "string", "narration": "string",
      "start_frame_prompt": "string", "motion_prompt": "string", "camera_motion": "string",
      "sound_effects": ["string"], "character_ids": ["character id"], "continuity_notes": "string"}
   ],
@@ -184,25 +187,78 @@ Use the exact property names above. Return valid JSON only.
             .replace("<<TOPIC_INSTRUCTIONS>>", (topic_instructions or "").strip() or "None."))
 
 
+def _normalize_scene_duration_estimates(payload: Any) -> tuple[Any, bool]:
+    """Round model-generated duration estimates into the schema's supported whole seconds."""
+    if not isinstance(payload, dict) or not isinstance(payload.get("scenes"), list):
+        return payload, False
+
+    normalized_payload = dict(payload)
+    normalized_scenes = []
+    changed = False
+    for scene in payload["scenes"]:
+        if not isinstance(scene, dict):
+            normalized_scenes.append(scene)
+            continue
+        normalized_scene = dict(scene)
+        raw_duration = normalized_scene.get("duration_seconds")
+        if raw_duration is not None and not isinstance(raw_duration, bool):
+            try:
+                numeric_duration = float(raw_duration)
+            except (TypeError, ValueError):
+                normalized_scenes.append(normalized_scene)
+                continue
+            if math.isfinite(numeric_duration):
+                # ScenePlan and the Flow manifest require integer estimates in the 4–10s range.
+                rounded_duration = int(math.floor(numeric_duration + 0.5))
+                normalized_duration = max(4, min(10, rounded_duration))
+                if not isinstance(raw_duration, int) or raw_duration != normalized_duration:
+                    normalized_scene["duration_seconds"] = normalized_duration
+                    changed = True
+        normalized_scenes.append(normalized_scene)
+
+    normalized_payload["scenes"] = normalized_scenes
+    return normalized_payload, changed
+
+
 def _episode_from_response(response: Any) -> EpisodePackage:
     parsed = getattr(response, "parsed", None)
     if isinstance(parsed, EpisodePackage):
         return parsed
     if parsed is not None:
         try:
-            return EpisodePackage.model_validate(parsed)
+            candidate, changed = _normalize_scene_duration_estimates(parsed)
+            package = EpisodePackage.model_validate(candidate)
+            if changed:
+                print(
+                    "Gemini planner: normalized fractional/out-of-range scene duration estimates "
+                    "to whole seconds between 4 and 10.",
+                    flush=True,
+                )
+            return package
         except Exception:
             pass
+
     text = getattr(response, "text", None)
     if not text:
         raise RuntimeError("Gemini returned no structured episode data.")
+    raw_text = text.strip()
     try:
-        return EpisodePackage.model_validate_json(text)
-    except Exception:
-        start, end = text.find("{"), text.rfind("}")
+        payload = json.loads(raw_text)
+    except json.JSONDecodeError:
+        start, end = raw_text.find("{"), raw_text.rfind("}")
         if start < 0 or end <= start:
             raise RuntimeError("Gemini did not return a JSON episode object.")
-        return EpisodePackage.model_validate_json(text[start:end + 1])
+        payload = json.loads(raw_text[start:end + 1])
+
+    payload, changed = _normalize_scene_duration_estimates(payload)
+    package = EpisodePackage.model_validate(payload)
+    if changed:
+        print(
+            "Gemini planner: normalized fractional/out-of-range scene duration estimates "
+            "to whole seconds between 4 and 10.",
+            flush=True,
+        )
+    return package
 
 
 def generate_episode(
