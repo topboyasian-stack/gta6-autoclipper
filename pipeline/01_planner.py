@@ -61,7 +61,7 @@ STORY, PACING & VISUAL BEATS:
 """.strip()
 
 
-def _make_prompt(topic: str, scene_count: int) -> str:
+def _make_prompt(topic: str, scene_count: int, topic_instructions: str = "") -> str:
     profile = os.getenv("MYSTERY_PLANNER_PROFILE", "mystery_scifi").strip().lower()
     if profile in {"pip_pattern_explainer", "educational_explainer", "pip_pattern"}:
         channel_brief = """
@@ -92,6 +92,9 @@ another video's script or structure.
   Pip must walk, cross, carry, build, open, assemble, or physically interact in every scene; no blank backdrop,
   isolated prop, floating character, or static pose. Maintain location, screen-direction, and character continuity.
 - Background activity continues even while Pip pauses or observes. Scene actions should visibly evolve across cuts.
+- Pip is the narrator and on-screen host, speaking in first person directly to the viewer, not being described from outside.
+- Use natural first-person host language throughout the complete voiceover: include "I" for Pip's observations,
+  "we" for shared discovery, and "you" to guide the viewer. All three must appear naturally in the scene narration.
 """.strip()
     else:
         channel_brief = """
@@ -107,8 +110,11 @@ Tone: suspenseful, grounded, cinematic, intelligent.
     prompt = """
 <<CHANNEL_BRIEF>>
 
-TOPIC / ONE-LINE PREMISE:
+TOPIC / ONE-LINE PREMISE (this is the clean episode subject and metadata topic):
 <<TOPIC>>
+
+ADDITIONAL EPISODE INSTRUCTIONS (constraints only; never copy these into the episode title, topic, logline, or synopsis):
+<<TOPIC_INSTRUCTIONS>>
 
 OUTPUT REQUIREMENTS:
 - Create exactly <<SCENE_COUNT>> scenes, each planned for an approximately <<BEAT_DURATION>>-second beat; final clip timing is separately aligned to measured audio.
@@ -174,7 +180,8 @@ Use the exact property names above. Return valid JSON only.
             .replace("<<RUNTIME_RULE>>", runtime_rule)
             .replace("<<ARC_RULES>>", arc_rules)
             .replace("<<EXPECTED_SECONDS>>", str(expected_seconds))
-            .replace("<<REFERENCE_STICK_FLOW>>", reference_contract))
+            .replace("<<REFERENCE_STICK_FLOW>>", reference_contract)
+            .replace("<<TOPIC_INSTRUCTIONS>>", (topic_instructions or "").strip() or "None."))
 
 
 def _episode_from_response(response: Any) -> EpisodePackage:
@@ -201,6 +208,7 @@ def _episode_from_response(response: Any) -> EpisodePackage:
 def generate_episode(
     topic: str, output_dir: Path, scene_count: int = DEFAULT_SCENE_COUNT,
     api_key: str | None = None, primary_model: str | None = None,
+    topic_instructions: str = "",
 ) -> dict:
     """Generate and save a validated Shorts-first episode package."""
     topic = (topic or "").strip()
@@ -235,11 +243,26 @@ def generate_episode(
             print(f"Gemini planner: requesting {scene_count} vertical Shorts scenes from {model} "
                   f"(up to {PLANNER_RETRY_ATTEMPTS} transient retries)…", flush=True)
             response = client.models.generate_content(
-                model=model, contents=_make_prompt(topic, int(scene_count)),
+                model=model, contents=_make_prompt(topic, int(scene_count), topic_instructions=topic_instructions),
                 config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.8),
             )
             print(f"Gemini planner: response received from {model}; validating episode…", flush=True)
-            package = _episode_from_response(response)
+            candidate_package = _episode_from_response(response)
+            if os.getenv("MYSTERY_PLANNER_PROFILE", "").strip().lower() in {
+                "pip_pattern_explainer", "educational_explainer", "pip_pattern"
+            }:
+                narration_text = " ".join(
+                    scene.narration.strip() for scene in candidate_package.scenes
+                )
+                present = set(re.findall(r"\\b(i|we|you)\\b", narration_text.lower()))
+                required = {"i", "we", "you"}
+                missing = sorted(required - present)
+                if missing:
+                    raise ValueError(
+                        "Pip narration must use first-person host language with I, we, and you; "
+                        f"missing: {', '.join(missing)}."
+                    )
+            package = candidate_package
             used_model = model
             print(f"Gemini planner: validated {len(package.scenes)} scenes.", flush=True)
             break
