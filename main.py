@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -73,9 +74,23 @@ def _plan(topic: str, output_dir: Path, scene_count: int, force: bool, topic_ins
     episode_path = output_dir / "episode.json"
     if episode_path.is_file() and not force:
         saved = EpisodePackage.model_validate_json(episode_path.read_text(encoding="utf-8"))
+        if os.getenv("MYSTERY_PLANNER_PROFILE", "").strip().lower() in {
+            "pip_pattern_explainer", "educational_explainer", "pip_pattern"
+        }:
+            planner = _load_numbered_stage("01_planner.py", "mystery_planner_validation")
+            try:
+                planner._validate_explainer_narration(
+                    saved, expected_scene_count=int(scene_count)
+                )
+            except ValueError as exc:
+                raise ValueError(
+                    "The saved Pip episode does not pass the current narration word-budget gate. "
+                    "Use --force-plan to request a corrected plan. "
+                    f"Validation details: {exc}"
+                ) from exc
         return {"status": "reused_existing_plan", "episode_json": str(episode_path), "title": saved.title,
                 "scene_count": len(saved.scenes),
-                "message": "Existing episode.json was preserved. Use --force-plan only when you intend to replace it."}
+                "message": "Existing episode.json passed the active profile checks and was preserved."}
     if episode_path.is_file() and force:
         from datetime import datetime, timezone
         backup = output_dir / f"episode.backup.{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json"
