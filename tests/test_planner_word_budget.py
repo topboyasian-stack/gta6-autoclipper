@@ -125,7 +125,7 @@ class PipWordBudgetTests(unittest.TestCase):
         self.assertIn("1=9, 2=10, 3=10, 4=10", prompt)
         self.assertIn("111 words total", prompt)
         self.assertIn("match its assigned count exactly", prompt)
-        self.assertIn("do not exceed 120 words", prompt.lower())
+        self.assertIn("never exceed 120 words", prompt.lower())
 
     def test_repair_prompt_supplies_exact_target_and_per_scene_deltas(self) -> None:
         from pipeline.models import EpisodePackage
