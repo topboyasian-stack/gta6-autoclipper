@@ -91,11 +91,11 @@ another video's script or structure.
 - Make narration flow across cuts as one spoken passage. Each scene line must bridge into the next with temporal,
   causal, contrast, or continuation language (for example: "at first...", "but once...", "that changed when...",
   "as more people...", "eventually..."). Avoid 12 independent slide captions or repeated topic introductions.
-- For exactly 12 Pip scenes, use this fixed narration word allocation by scene number:
-  1=9, 2=10, 3=10, 4=10, and 5–12=9 words each (111 words total).
-  Each scene narration must match its assigned count exactly; do not treat the allocation as a suggestion.
-  The strict per-scene safety bounds are 7–11 words and the absolute total safety gate is 105–120 words.
-  Count each scene by whitespace-separated spoken words, add all 12 counts, and verify the total before responding.
+- For exactly 12 Pip scenes, target 9–10 spoken words per scene and 110–116 words total.
+  These are preferred targets, not exact per-scene allocations. The hard acceptance gate is 7–11 words
+  in every scene and 105–120 words total. A narration inside those hard bounds is valid and must not be
+  rejected or regenerated merely because it misses the preferred target.
+  Count each scene by whitespace-separated spoken words and add all 12 counts before responding.
   Trim adjectives, repeated topic phrases, and filler; never exceed 120 words under any circumstance.
   Punctuation does not add words and a hyphenated term counts as one whitespace-delimited word.
   Keep the exact 12-scene script within 39–45 seconds at natural, neutral narration pace; never ask TTS to speed up
@@ -307,10 +307,8 @@ def _validate_explainer_narration(
         issues.append(
             f"total is {total_words} words; the absolute safety gate is 105–120"
         )
-    if not 110 <= total_words <= 116:
-        issues.append(
-            f"total is {total_words} words; the required 12-scene target is 110–116"
-        )
+    # 110–116 is the preferred writing target, not a rejection rule.
+    # The actual pass/fail boundary is the absolute 105–120 word safety gate above.
     invalid_scenes = [
         f"{index}:{count}"
         for index, count in enumerate(scene_word_counts, start=1)
@@ -505,6 +503,13 @@ def generate_episode(
                         raise repair_error
             package = candidate_package
             used_model = model
+            final_word_count = sum(_narration_word_counts(package))
+            if not 110 <= final_word_count <= 116:
+                print(
+                    f"Gemini planner: accepted {final_word_count} words within the hard "
+                    "105–120 gate; preferred target is 110–116. No filler or extra retry added.",
+                    flush=True,
+                )
             print(f"Gemini planner: validated {len(package.scenes)} scenes.", flush=True)
             break
         except Exception as exc:
