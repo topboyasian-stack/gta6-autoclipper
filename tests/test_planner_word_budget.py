@@ -137,7 +137,7 @@ class PipWordBudgetTests(unittest.TestCase):
             planner._validate_explainer_narration(package, expected_scene_count=12)
         except ValueError as validation_error:
             prompt = planner._build_explainer_repair_prompt(
-                "base prompt", package, validation_error, repair_attempt=1
+                package, validation_error, repair_attempt=1
             )
         else:
             self.fail("The deliberately under-budget narration should fail validation.")
@@ -148,6 +148,8 @@ class PipWordBudgetTests(unittest.TestCase):
         self.assertIn("scene 12: exactly 9 words (current 9, +0 needed)", prompt)
         self.assertIn("9,10,10,10,9,9,9,9,9,9,9,9", prompt)
         self.assertIn("Never return a 102-word draft.", prompt)
+        self.assertIn("NARRATION-ONLY VALIDATION REPAIR", prompt)
+        self.assertNotIn("OUTPUT REQUIREMENTS:", prompt)
 
     def test_validator_reports_total_and_each_scene_count(self) -> None:
         from pipeline.models import EpisodePackage
