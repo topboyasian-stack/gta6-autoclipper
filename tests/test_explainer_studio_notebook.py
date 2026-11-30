@@ -62,17 +62,17 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
 
     def test_timing_recovery_is_audio_only_and_never_replans(self):
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-        source = "\\n".join(
+        source = "\n".join(
             "".join(cell.get("source", []))
             if isinstance(cell.get("source", []), list)
             else cell.get("source", "")
             for cell in notebook.get("cells", [])
         )
         recovery_start = source.index(
-            "if not narration_timing_passes(timing_metrics):\\n        timing_failures ="
+            "if not narration_timing_passes(timing_metrics):\n        timing_failures ="
         )
         recovery_end = source.index(
-            "\\n    if not narration_timing_passes(timing_metrics):\\n        timing_report_path =",
+            "\n    if not narration_timing_passes(timing_metrics):\n        timing_report_path =",
             recovery_start,
         )
         recovery = source[recovery_start:recovery_end]
@@ -107,7 +107,7 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertIn('"--topic", CLEAN_TOPIC', source)
         self.assertIn('"--topic-instructions", explainer_topic_prompt', source)
         self.assertIn('"--stage", "plan"', source)
-        self.assertIn('"--topic", CLEAN_TOPIC', source[source.index("retry_plan_cmd = ["):])
+        self.assertIn('"--topic", CLEAN_TOPIC', source[source.index("planning_cmd = ["):])
         self.assertIn('"--force-audio"', source[source.index("retry_audio_cmd = ["):])
         self.assertNotIn("retry_plan_cmd", source)
         self.assertNotIn("MANDATORY TIMING RETRY", source)
