@@ -96,7 +96,7 @@ class PlannerDurationContractTests(unittest.TestCase):
     def test_oversized_explainer_is_rejected_before_audio_generation(self):
         candidate = SimpleNamespace(scenes=[
             SimpleNamespace(
-                narration="I show you how the wooden mouse changes the way people use computers every day"
+                narration="I show you how the wooden mouse changes the way we use computers every day"
             )
             for _ in range(12)
         ])
