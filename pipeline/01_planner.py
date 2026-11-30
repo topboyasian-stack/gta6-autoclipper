@@ -80,7 +80,7 @@ another video's script or structure.
         reference_contract = REFERENCE_STICK_FLOW_V1
         # ScenePlan requires whole seconds (4–10); measured narration is aligned later.
         beat_duration = 4
-        runtime_rule = "Target finished narration is 39–45 seconds (aim for 42 seconds), with 105–120 spoken words at natural, neutral pace."
+        runtime_rule = "Target finished narration is 39–45 seconds (aim for 42 seconds), aiming for 110–116 spoken words; the hard acceptance gate remains 105–120 words at a natural, neutral pace."
         arc_rules = """
 - Tell one continuous evolution story: a striking present-day consequence or question, the clumsy/limited early form,
   a concrete middle transition, an unexpected expansion or transformed modern state, and an earned observational payoff.
@@ -88,8 +88,13 @@ another video's script or structure.
 - Make narration flow across cuts as one spoken passage. Each scene line must bridge into the next with temporal,
   causal, contrast, or continuation language (for example: "at first...", "but once...", "that changed when...",
   "as more people...", "eventually..."). Avoid 12 independent slide captions or repeated topic introductions.
-- Aim for 8–11 spoken words per scene, 105–120 words total. Keep the exact 12-scene script within 39–45 seconds
-  at natural, neutral narration pace; never ask TTS to speed up to fix a long script.
+- For a 12-scene Pip episode, aim for exactly 9–10 spoken words in each scene and a total of 110–116 words.
+  Strict per-scene bounds are 7–11 words; the absolute total acceptance gate is 105–120 words.
+  Count the spoken words in every scene narration before responding. Then add the 12 scene counts and verify
+  the total. Trim adjectives, repeated topic phrases, and filler; do not exceed 120 words under any circumstance.
+  Count whitespace-separated spoken words consistently; punctuation does not add words and a hyphenated term counts as one.
+  Keep the exact 12-scene script within 39–45 seconds at natural, neutral narration pace; never ask TTS to speed up
+  to fix a long script.
 - Every scene must show Pip grounded on a visible floor/road/deck/path/ground plane in a specific physical environment.
   Include foreground, midground, background depth and at least two active background people or activities.
   Pip must walk, cross, carry, build, open, assemble, or physically interact in every scene; no blank backdrop,
@@ -132,7 +137,9 @@ REFERENCE_STICK_FLOW_V1 CONTRACT:
 - Write one continuous narrator voiceover, not character dialogue. Each scene narration must connect grammatically or causally to adjacent scenes; do not reset the explanation at each cut.
 - For every scene, specify physical location, foreground activity, midground activity, background architecture/life, Pip's ground contact, active movement, and continuity from the prior/next beat.
 - Every scene's start_frame_prompt and motion_prompt must explicitly prohibit blank/plain backgrounds, isolated props, floating feet, and static centered posing.
-- Use 9–11 words per scene where possible, and ensure combined narration is 105–120 spoken words; no scene may be a disconnected slide caption.
+- For Pip's 12-scene explainer, aim for 9–10 spoken words per scene (strictly 7–11) and 110–116 words total
+  (hard acceptance gate 105–120). Count every scene narration and the combined total before responding; trim
+  adjectives, repeated phrases, and filler so the combined narration never exceeds 120 words. No scene may be a disconnected slide caption.
 - narration_script must equal the scene narrations joined in order.
 - Include 1–4 recurring characters with stable, specific visual descriptions and continuity anchors.
 - Every scene must contain a vertical 9:16 starting-frame prompt and a separate concise motion prompt.
@@ -262,6 +269,11 @@ def _episode_from_response(response: Any) -> EpisodePackage:
     return package
 
 
+def _narration_word_counts(package: EpisodePackage) -> list[int]:
+    """Return the exact whitespace-delimited spoken-word count for every scene."""
+    return [len(scene.narration.strip().split()) for scene in package.scenes]
+
+
 def _validate_explainer_narration(
     package: EpisodePackage,
     expected_scene_count: int | None = None,
@@ -274,34 +286,89 @@ def _validate_explainer_narration(
             f"the model returned {len(scenes)}."
         )
 
+    scene_word_counts = _narration_word_counts(package)
+    total_words = sum(scene_word_counts)
+    count_summary = ", ".join(
+        f"{index}:{count}" for index, count in enumerate(scene_word_counts, start=1)
+    )
+
     narrations = [scene.narration.strip() for scene in scenes]
     narration_text = " ".join(narrations)
-    present = set(re.findall(r"\b(i|we|you)\b", narration_text.lower()))
-    required = {"i", "we", "you"}
-    missing = sorted(required - present)
-    if missing:
-        raise ValueError(
-            "Pip narration must use first-person host language with I, we, and you; "
-            f"missing: {', '.join(missing)}."
-        )
+    present = set(re.findall(r"\\b(i|we|you)\\b", narration_text.lower()))
+    missing = sorted({"i", "we", "you"} - present)
 
-    scene_word_counts = [len(line.split()) for line in narrations]
-    total_words = sum(scene_word_counts)
+    issues = []
     if not 105 <= total_words <= 120:
-        raise ValueError(
-            "Pip explainer narration must contain 105-120 spoken words before TTS; "
-            f"received {total_words} words."
+        issues.append(
+            f"total is {total_words} words; the accepted range is 105–120 "
+            "(aim for 110–116)"
         )
     invalid_scenes = [
         f"{index}:{count}"
         for index, count in enumerate(scene_word_counts, start=1)
-        if not 6 <= count <= 13
+        if not 7 <= count <= 11
     ]
     if invalid_scenes:
-        raise ValueError(
-            "Pip explainer scenes must each contain 6-13 spoken words; "
-            "invalid scene:word counts " + ", ".join(invalid_scenes) + "."
+        issues.append(
+            "scene counts outside the strict 7–11 word bounds: "
+            + ", ".join(invalid_scenes)
         )
+    if missing:
+        issues.append("missing required Pip host language: " + ", ".join(missing))
+
+    if issues:
+        raise ValueError(
+            "Pip narration validation failed: "
+            + "; ".join(issues)
+            + f". Exact scene word counts (scene:words): [{count_summary}]."
+        )
+
+
+def _build_explainer_repair_prompt(
+    original_prompt: str,
+    package: EpisodePackage,
+    validation_error: Exception,
+    repair_attempt: int,
+    max_repair_attempts: int = 2,
+) -> str:
+    """Build a targeted same-model repair prompt from exact scene-level word counts."""
+    counts = _narration_word_counts(package)
+    count_summary = ", ".join(
+        f"scene {index}: {count}" for index, count in enumerate(counts, start=1)
+    )
+    current_total = sum(counts)
+    current_json = json.dumps(
+        package.model_dump(mode="json"),
+        ensure_ascii=False,
+        indent=2,
+    )
+    return (
+        original_prompt
+        + "\n\nWORD-COUNT VALIDATION REPAIR — attempt "
+        + str(repair_attempt)
+        + " of "
+        + str(max_repair_attempts)
+        + "\nThe previous JSON was structurally valid, but its narration failed validation. "
+        + "Repair the existing episode; do not start a new concept.\n"
+        + f"Measured current total: {current_total} spoken words.\n"
+        + f"Measured per-scene counts: {count_summary}.\n"
+        + f"Validation feedback: {validation_error}\n"
+        + "Rewrite only scenes[].narration and narration_script. Preserve the title, topic, synopsis, "
+        + "characters, scene order, scene titles, visual prompts, camera directions, continuity notes, "
+        + "and thumbnail prompts exactly.\n"
+        + "For exactly 12 scenes, aim for 9–10 spoken words in every scene and 110–116 words total. "
+        + "Every scene must be within 7–11 words and the absolute total must be within 105–120 words. "
+        + "Count each scene using whitespace-separated spoken words, add the counts, and verify them "
+        + "before returning. Trim adjectives, repeated phrases, and filler; never exceed 120 words.\n"
+        + "Keep the narration visually synchronized with its existing scene action and keep one continuous "
+        + "spoken passage. Include I, we, and you naturally across the complete narration.\n"
+        + "Return the complete corrected JSON object in the exact required schema, with no Markdown fences. "
+        + "narration_script must equal the corrected scene narrations joined in order.\n\n"
+        + "EXISTING VALID JSON TO REPAIR:\n"
+        + current_json
+    )
+
+
 
 
 def generate_episode(
@@ -349,10 +416,73 @@ def generate_episode(
             )
             print(f"Gemini planner: response received from {model}; validating episode…", flush=True)
             candidate_package = _episode_from_response(response)
-            if os.getenv("MYSTERY_PLANNER_PROFILE", "").strip().lower() in {
+            is_pip_explainer = os.getenv("MYSTERY_PLANNER_PROFILE", "").strip().lower() in {
                 "pip_pattern_explainer", "educational_explainer", "pip_pattern"
-            }:
-                _validate_explainer_narration(candidate_package, expected_scene_count=int(scene_count))
+            }
+            if is_pip_explainer:
+                try:
+                    _validate_explainer_narration(
+                        candidate_package, expected_scene_count=int(scene_count)
+                    )
+                except ValueError as initial_validation_error:
+                    if not str(initial_validation_error).startswith("Pip narration validation failed:"):
+                        raise
+                    repair_error: Exception | None = initial_validation_error
+                    repair_base_prompt = _make_prompt(
+                        topic, int(scene_count),
+                        topic_instructions=topic_instructions,
+                    )
+                    for repair_attempt in range(1, 3):
+                        repair_prompt = _build_explainer_repair_prompt(
+                            repair_base_prompt,
+                            candidate_package,
+                            repair_error,
+                            repair_attempt,
+                            max_repair_attempts=2,
+                        )
+                        print(
+                            f"Gemini planner: {model} narration is outside the word budget; "
+                            f"requesting same-model repair {repair_attempt}/2. "
+                            f"{repair_error}",
+                            flush=True,
+                        )
+                        repair_response = client.models.generate_content(
+                            model=model,
+                            contents=repair_prompt,
+                            config=types.GenerateContentConfig(
+                                response_mime_type="application/json",
+                                temperature=0.2,
+                            ),
+                        )
+                        repaired_package = _episode_from_response(repair_response)
+                        try:
+                            _validate_explainer_narration(
+                                repaired_package,
+                                expected_scene_count=int(scene_count),
+                            )
+                        except ValueError as next_validation_error:
+                            if not str(next_validation_error).startswith(
+                                "Pip narration validation failed:"
+                            ):
+                                raise
+                            repair_error = next_validation_error
+                            candidate_package = repaired_package
+                            print(
+                                f"Gemini planner: {model} repair {repair_attempt}/2 "
+                                f"still fails validation: {repair_error}",
+                                flush=True,
+                            )
+                        else:
+                            candidate_package = repaired_package
+                            repair_error = None
+                            print(
+                                f"Gemini planner: {model} passed narration validation "
+                                f"after repair {repair_attempt}/2.",
+                                flush=True,
+                            )
+                            break
+                    if repair_error is not None:
+                        raise repair_error
             package = candidate_package
             used_model = model
             print(f"Gemini planner: validated {len(package.scenes)} scenes.", flush=True)
