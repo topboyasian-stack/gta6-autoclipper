@@ -14,6 +14,42 @@ from config import (
 from pipeline.models import EpisodePackage
 
 
+REFERENCE_STICK_FLOW_V1 = """
+Vertical 9:16 historical/system-world explainer style. Hand-drawn ink outlines, warm parchment/sepia and muted
+earth tones, subtle cross-hatching and textured shading. Minimalist round-headed stick figures with dot eyes,
+small friendly or neutral expressions, thin stick arms/legs, and simple brown/terracotta tunics or robes;
+occasional muted green/slate accents and simple caps/headwear for supporting characters. Preserve Pip as the
+consistent recurring lead: round white head, dot eyes, terracotta signature hoodie/top, dark slate trousers,
+same proportions and recognizable face; never redesign Pip.
+
+GROUNDING & FRAMING: Pip's feet contact a visible floor, dirt path, street, courtyard, deck, platform, or ground
+plane. Never float or stand alone against blank paper. Establish the place with wide/mid shots, then use motivated
+closer framing for work, reading, pointing, or interaction, returning to the environment so spatial geography
+remains clear. Every scene includes distinct foreground, midground, and background depth.
+
+LIVING WORLD: Choose a subject-appropriate physical setting such as village huts and paths, palisade settlements,
+campfires, libraries/study halls, streets, workshops, markets, trade routes, map rooms, harbors/docks, stations,
+offices, or public squares. Include at least two visible secondary figures or distinct active background tasks.
+People walk, carry, work, read, write, gather, load, build, or exchange; keep secondary motion alive when Pip pauses.
+Maintain consistent geography, screen direction, light, props, and character clothing across adjoining scenes.
+
+ACTION & STORY: Pip performs a purposeful action in every scene: mid-stride walking/crossing, carrying, building,
+reading/pointing at a table or scroll, exchanging, assembling, opening, or interacting with people and objects.
+Tell an Evolution & System Shift story across eras/stages: early form or place, limitation/pressure, middle change,
+connection/expansion, transformed state and observational payoff. Narration must be one continuous spoken passage;
+bridge clauses between cuts with temporal/causal/contrast language instead of 12 isolated slide resets.
+
+VISUAL INTERLUDES & CAPTIONS: Use a hand-drawn map, route, plan, cross-section, tabletop diagram, or environmental
+comparison where it clarifies a major system shift. Occasional clean chapter/step cards are allowed only at genuine
+stage boundaries; do not force listicles. In final video, captions are bold, high-contrast, single words or short
+phrases, centered in the lower safe zone and clear of faces/hands/action. Add captions in post, never generated
+inside the scene image.
+
+NEGATIVE RULES: no blank/empty background, isolated prop, floating feet, static centered pose, frozen background,
+random costume changes, unrelated scene jumps, split panels, generated lettering, logos, gibberish text, or watermark.
+""".strip()
+
+
 def _make_prompt(topic: str, scene_count: int) -> str:
     profile = os.getenv("MYSTERY_PLANNER_PROFILE", "mystery_scifi").strip().lower()
     if profile in {"pip_pattern_explainer", "educational_explainer", "pip_pattern"}:
@@ -28,6 +64,7 @@ uncertain claims as facts. Keep Pip's round white head, dot eyes, expressive eye
 dark slate trousers, and hand-drawn ink + soft-watercolor style consistent. Never imitate a named creator or copy
 another video's script or structure.
 """.strip()
+        reference_contract = REFERENCE_STICK_FLOW_V1
         beat_duration = 3.5
         runtime_rule = "Target finished narration is 39–45 seconds (aim for 42 seconds), with 105–120 spoken words at natural, neutral pace."
         arc_rules = """
@@ -52,6 +89,7 @@ YouTube mystery/science-fiction Shorts channel. Create one self-contained, emoti
 micro-story using original characters, no copyrighted franchises, and no imitation of named creators.
 Tone: suspenseful, grounded, cinematic, intelligent.
 """.strip()
+        reference_contract = ""
         beat_duration = 8
         runtime_rule = "Target runtime is approximately <<EXPECTED_SECONDS>> seconds; keep it suitable for a vertical YouTube Short."
         arc_rules = "Build one clear story arc: hook, escalation, discovery or reversal, and satisfying ending/payoff."
@@ -66,6 +104,9 @@ OUTPUT REQUIREMENTS:
 - <<RUNTIME_RULE>>
 - The opening scene must establish a clear visual hook and an unanswered question or surprising consequence in the first 1–2 seconds.
 <<ARC_RULES>>
+
+REFERENCE_STICK_FLOW_V1 CONTRACT:
+<<REFERENCE_STICK_FLOW>>
 - Build a coherent arc with visible state changes and a clear earned payoff.
 - Write one continuous narrator voiceover, not character dialogue. Each scene narration must connect grammatically or causally to adjacent scenes; do not reset the explanation at each cut.
 - For every scene, specify physical location, foreground activity, midground activity, background architecture/life, Pip's ground contact, active movement, and continuity from the prior/next beat.
@@ -121,7 +162,8 @@ Use the exact property names above. Return valid JSON only.
             .replace("<<BEAT_DURATION>>", str(beat_duration))
             .replace("<<RUNTIME_RULE>>", runtime_rule)
             .replace("<<ARC_RULES>>", arc_rules)
-            .replace("<<EXPECTED_SECONDS>>", str(expected_seconds)))
+            .replace("<<EXPECTED_SECONDS>>", str(expected_seconds))
+            .replace("<<REFERENCE_STICK_FLOW>>", reference_contract))
 
 
 def _episode_from_response(response: Any) -> EpisodePackage:
