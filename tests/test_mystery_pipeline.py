@@ -216,7 +216,7 @@ class MysteryPipelineTests(unittest.TestCase):
         self.assertEqual(retry_options["attempts"], planner.PLANNER_RETRY_ATTEMPTS)
         self.assertEqual(
             retry_options["http_status_codes"],
-            [408, 429, 500, 502, 503, 504],
+            [408, 500, 502, 503, 504],
         )
         self.assertGreaterEqual(retry_options["initial_delay"], 1.0)
         self.assertGreaterEqual(
