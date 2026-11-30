@@ -87,9 +87,13 @@ def valid_episode_payload(duration=3.5):
 class PlannerDurationContractTests(unittest.TestCase):
     def test_planner_module_exposes_regex_to_explainer_validation(self):
         self.assertTrue(hasattr(planner, "re"))
+        scene_lines = [
+            "I show you this mouse, and we trace changes today."
+        ] * 4 + [
+            "I show you this mouse, and we trace changes."
+        ] * 8
         candidate = SimpleNamespace(scenes=[
-            SimpleNamespace(narration="I show you this mouse, and we trace change.")
-            for _ in range(12)
+            SimpleNamespace(narration=line) for line in scene_lines
         ])
         planner._validate_explainer_narration(candidate, expected_scene_count=12)
 
