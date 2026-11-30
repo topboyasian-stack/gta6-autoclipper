@@ -183,7 +183,7 @@ class PipWordBudgetTests(unittest.TestCase):
 
     def test_first_same_model_repair_is_tried_before_fallback(self) -> None:
         invalid = self.response([17] * 10 + [16] * 2)
-        repaired = self.response([10] * 4 + [9] * 8)
+        repaired = self.response([9, 10, 10, 10, 9, 9, 9, 9, 9, 9, 9, 9])
         generate_content = Mock(side_effect=[invalid, repaired])
         client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
         fake_modules = self.fake_google_modules(client)
@@ -213,9 +213,9 @@ class PipWordBudgetTests(unittest.TestCase):
     def test_two_same_model_repairs_complete_before_fallback(self) -> None:
         invalid_202 = self.response([17] * 10 + [16] * 2)
         invalid_121 = self.response([11] + [10] * 11)
-        repaired_112 = self.response([10] * 4 + [9] * 8)
+        repaired_111 = self.response([9, 10, 10, 10, 9, 9, 9, 9, 9, 9, 9, 9])
         generate_content = Mock(
-            side_effect=[invalid_202, invalid_121, invalid_121, repaired_112]
+            side_effect=[invalid_202, invalid_121, invalid_121, repaired_111]
         )
         client = SimpleNamespace(models=SimpleNamespace(generate_content=generate_content))
         fake_modules = self.fake_google_modules(client)
@@ -235,7 +235,7 @@ class PipWordBudgetTests(unittest.TestCase):
 
         models = [call.kwargs["model"] for call in generate_content.call_args_list]
         self.assertEqual(models, ["same-model", "same-model", "same-model", "fallback-model"])
-        self.assertEqual(result["narration_word_count"], 112)
+        self.assertEqual(result["narration_word_count"], 111)
         self.assertEqual(result["planner_model"], "fallback-model")
 
 
