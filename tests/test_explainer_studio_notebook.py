@@ -27,6 +27,32 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
 
         self.assertGreater(code_cells, 0, "The notebook must contain executable Python cells.")
 
+    def test_missing_gemini_key_preflight_precedes_installs_and_media_backup(self) -> None:
+        notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+        source = "\n".join(
+            "".join(cell.get("source", []))
+            if isinstance(cell.get("source", []), list)
+            else cell.get("source", "")
+            for cell in notebook.get("cells", [])
+        )
+        guard = source.index("if (force_plan or not plan_path.is_file()) and not api_key:")
+        dependency_install = source.index('ensure_python_deps(ROOT / "requirements-colab.txt")')
+        media_backup = source.index("shutil.move(str(media_dir), str(backup_dir))")
+
+        self.assertLess(guard, dependency_install)
+        self.assertLess(guard, media_backup)
+        self.assertNotIn('ensure_python_deps(ROOT / "requirements.txt")', source)
+        self.assertIn("No audio or caption files have been moved or overwritten.", source)
+        self.assertIn("the plan needs regeneration; existing media will remain untouched until planning prerequisites pass.", source)
+
+    def test_colab_requirements_exclude_conflicting_backend_pins(self) -> None:
+        requirements = (ROOT / "requirements-colab.txt").read_text(encoding="utf-8").lower()
+        for package in ("google-genai==", "pydantic==", "python-dotenv==", "edge-tts==", "faster-whisper==", "av=="):
+            self.assertIn(package, requirements)
+        for package in ("fastapi", "uvicorn", "python-multipart", "google-auth==", "google-auth-httplib2=="):
+            self.assertNotIn(package, requirements)
+
+
     def test_topic_audio_caption_fixes_are_present(self) -> None:
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
         source = "\n".join(
