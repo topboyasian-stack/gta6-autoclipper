@@ -147,7 +147,7 @@ class PipWordBudgetTests(unittest.TestCase):
         self.assertIn("scene 2: exactly 10 words (current 8, +2 needed)", prompt)
         self.assertIn("scene 12: exactly 9 words (current 9, +0 needed)", prompt)
         self.assertIn("9,10,10,10,9,9,9,9,9,9,9,9", prompt)
-        self.assertIn("Never return a 102-word draft.", prompt)
+        self.assertIn("do not repeat the rejected version", prompt.lower())
         self.assertIn("NARRATION-ONLY VALIDATION REPAIR", prompt)
         self.assertNotIn("OUTPUT REQUIREMENTS:", prompt)
 
