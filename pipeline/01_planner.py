@@ -333,26 +333,25 @@ def _validate_explainer_narration(
 
 
 def _build_explainer_repair_prompt(
-    original_prompt: str,
     package: EpisodePackage,
     validation_error: Exception,
     repair_attempt: int,
     max_repair_attempts: int = 2,
 ) -> str:
-    """Build a targeted same-model repair prompt from exact scene-level word counts."""
+    """Build a concise same-model narration-only repair from exact word-count deltas."""
     counts = _narration_word_counts(package)
     count_summary = ", ".join(
-        f"scene {index}: {count}" for index, count in enumerate(counts, start=1)
+        f"scene {index}: {count}"
+        for index, count in enumerate(counts, start=1)
     )
     current_total = sum(counts)
     if len(counts) == 12:
         target_counts = list(_PIP_12_SCENE_WORD_TARGETS)
-        target_total = sum(target_counts)
     else:
         target_counts = [9] * len(counts)
         for index in range(min(max(0, 111 - sum(target_counts)), len(target_counts))):
             target_counts[index] += 1
-        target_total = sum(target_counts)
+    target_total = sum(target_counts)
     target_summary = ", ".join(
         f"scene {index}: exactly {target} words (current {current}, {target-current:+d} needed)"
         for index, (current, target) in enumerate(zip(counts, target_counts), start=1)
@@ -362,30 +361,30 @@ def _build_explainer_repair_prompt(
         ensure_ascii=False,
         indent=2,
     )
+    exact_counts = ",".join(str(value) for value in target_counts)
     return (
-        original_prompt
-        + "\n\nWORD-COUNT VALIDATION REPAIR — attempt "
-        + str(repair_attempt)
-        + " of "
-        + str(max_repair_attempts)
-        + "\nThe previous JSON was structurally valid, but its narration failed validation. "
-        + "Repair the existing episode; do not start a new concept.\n"
+        "PIP SHORTS — NARRATION-ONLY VALIDATION REPAIR. "
+        + f"Attempt {repair_attempt} of {max_repair_attempts}.\n"
+        + "The JSON below is an existing valid episode plan. Do not invent a new episode. "
+        + "Keep every visual and production field unchanged.\n"
+        + f"Episode: {package.title}. Topic: {package.topic}.\n"
         + f"Measured current total: {current_total} spoken words.\n"
         + f"Measured per-scene counts: {count_summary}.\n"
-        + f"Measured target allocation (total {target_total}): {target_summary}.\n"
-        + f"Validation feedback: {validation_error}\n"
-        + "This is a mechanical word-budget repair, not a new draft. Rewrite only scenes[].narration and "
-        + "narration_script. Preserve the title, topic, synopsis, characters, scene order, scene titles, "
-        + "visual prompts, camera directions, continuity notes, and thumbnail prompts exactly.\n"
-        + "For 12 scenes, the exact required counts are 9,10,10,10,9,9,9,9,9,9,9,9 in scene order "
-        + "(111 words total). Each scene must match its assigned count exactly, not approximately. "
-        + "Count with whitespace-separated words. Punctuation does not add a word. A hyphenated term is "
-        + "one word. Do not repeat the previous rejected narration or its total. Never return a 102-word draft. "
-        + "Verify the 12 counts and their sum before returning.\n"
-        + "Keep the narration visually synchronized with its existing scene action and keep one continuous "
-        + "spoken passage. Include I, we, and you naturally across the complete narration.\n"
-        + "Return the complete corrected JSON object in the exact required schema, with no Markdown fences. "
-        + "narration_script must equal the corrected scene narrations joined in order.\n\n"
+        + f"Validation failure: {validation_error}.\n"
+        + f"Required target allocation (total {target_total}): {target_summary}.\n"
+        + f"EXACT SCENE WORD COUNTS IN ORDER: [{exact_counts}].\n"
+        + "Rewrite only scenes[].narration and narration_script. Preserve the title, topic, logline, synopsis, "
+        + "characters, scene order, scene numbers, scene titles, duration estimates, start_frame_prompt, "
+        + "motion_prompt, camera_motion, sound_effects, character_ids, continuity_notes, thumbnail_prompts, "
+        + "visual_style, and content_notes exactly.\n"
+        + "Each narration line must match its scene's existing visual action and the same story moment. "
+        + "Maintain one continuous spoken passage. Include I, we, and you naturally across the complete narration.\n"
+        + f"For 12 scenes, use exactly [{exact_counts}] words in scene order (111 words total). "
+        + "Count each line by whitespace-separated words. Punctuation does not add words. "
+        + "A hyphenated term counts as one word. Do not approximate, do not repeat the rejected version, "
+        + "and do not add filler. Recount all 12 lines and their sum before returning.\n"
+        + "Return the complete corrected JSON object in the same schema, with narration_script equal to "
+        + "the 12 corrected scene narrations joined in order. Return JSON only, without Markdown fences.\n\n"
         + "EXISTING VALID JSON TO REPAIR:\n"
         + current_json
     )
@@ -454,13 +453,8 @@ def generate_episode(
                     if not str(initial_validation_error).startswith("Pip narration validation failed:"):
                         raise
                     repair_error: Exception | None = initial_validation_error
-                    repair_base_prompt = _make_prompt(
-                        topic, int(scene_count),
-                        topic_instructions=topic_instructions,
-                    )
                     for repair_attempt in range(1, 3):
                         repair_prompt = _build_explainer_repair_prompt(
-                            repair_base_prompt,
                             candidate_package,
                             repair_error,
                             repair_attempt,
