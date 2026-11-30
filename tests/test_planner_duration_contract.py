@@ -85,6 +85,20 @@ def valid_episode_payload(duration=3.5):
 
 
 class PlannerDurationContractTests(unittest.TestCase):
+    def test_planner_module_exposes_regex_to_explainer_validation(self):
+        self.assertTrue(hasattr(planner, "re"))
+        candidate = SimpleNamespace(scenes=[
+            SimpleNamespace(narration="I noticed the change, and we can see how you use it.")
+        ])
+        planner._validate_explainer_narration(candidate)
+
+    def test_explainer_validation_reports_missing_host_pronouns_without_name_error(self):
+        candidate = SimpleNamespace(scenes=[
+            SimpleNamespace(narration="The device changed the way people interact.")
+        ])
+        with self.assertRaisesRegex(ValueError, "missing: i, we, you"):
+            planner._validate_explainer_narration(candidate)
+
     def test_explainer_prompt_uses_schema_compatible_integer_beat(self):
         with patch.dict(os.environ, {"MYSTERY_PLANNER_PROFILE": "pip_pattern_explainer"}):
             prompt = planner._make_prompt("How the computer mouse evolved", 12)
