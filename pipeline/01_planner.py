@@ -363,7 +363,7 @@ def _episode_from_response(response: Any) -> EpisodePackage:
 def _validate_history_dossier(topic_instructions: str) -> None:
     """Require a substantial, link-backed research dossier before historical planning."""
     dossier = str(topic_instructions or "").strip()
-    urls = list(dict.fromkeys(re.findall(r"https?://[^\\s)\\]]+", dossier)))
+    urls = list(dict.fromkeys(re.findall(r"https?://\\S+", dossier)))
     if len(dossier) < 600:
         raise ValueError(
             "Historical documentary planning is blocked: the supplied research dossier is too short. "
