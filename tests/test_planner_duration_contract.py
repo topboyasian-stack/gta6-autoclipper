@@ -100,7 +100,7 @@ class PlannerDurationContractTests(unittest.TestCase):
             )
             for _ in range(12)
         ])
-        with self.assertRaisesRegex(ValueError, "must contain 105-120 spoken words before TTS"):
+        with self.assertRaisesRegex(ValueError, "total is 180 words"):
             planner._validate_explainer_narration(candidate, expected_scene_count=12)
 
     def test_explainer_validator_checks_the_requested_scene_count(self):
@@ -115,7 +115,7 @@ class PlannerDurationContractTests(unittest.TestCase):
         candidate = SimpleNamespace(scenes=[
             SimpleNamespace(narration="The device changed the way people interact.")
         ])
-        with self.assertRaisesRegex(ValueError, "missing: i, we, you"):
+        with self.assertRaisesRegex(ValueError, "missing required Pip host language: i, we, you"):
             planner._validate_explainer_narration(candidate)
 
     def test_explainer_prompt_uses_schema_compatible_integer_beat(self):
