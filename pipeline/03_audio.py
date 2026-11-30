@@ -17,8 +17,9 @@ from config import NARRATOR_VOICE, WHISPER_MODEL
 
 TTS_MAX_ATTEMPTS = 4
 TTS_RETRY_BASE_DELAY_SECONDS = 1.5
-# Bump this when narration generation/voice provenance changes. Version 3 invalidates old cached scene audio.
-AUDIO_PIPELINE_VERSION = 3
+# Bump this when narration generation/voice provenance changes. Version 4 records the TTS prosody rate.
+AUDIO_PIPELINE_VERSION = 4
+TTS_RATE = os.getenv("MYSTERY_TTS_RATE", "-14%").strip() or "-14%"
 
 
 def _run(cmd: list[str]) -> None:
@@ -90,7 +91,7 @@ async def _synthesize(text: str, target_mp3: Path, voice: str) -> None:
             pending_mp3.unlink(missing_ok=True)
             try:
                 communicate = edge_tts.Communicate(
-                    text=text, voice=voice, rate="-5%", pitch="-4Hz"
+                    text=text, voice=voice, rate=TTS_RATE, pitch="+0Hz"
                 )
                 await communicate.save(str(pending_mp3))
                 if (
@@ -131,6 +132,7 @@ def _save_narration_manifest(
         "voice": voice,
         "voice_provider": "Edge TTS",
         "audio_pipeline_version": AUDIO_PIPELINE_VERSION,
+        "tts_rate": TTS_RATE,
         "scene_pause_seconds": scene_pause_seconds,
         "scenes": scenes,
     }
@@ -297,6 +299,7 @@ def generate_audio_and_subtitles(
             previous.get("narration_text_sha256") == text_hash
             and previous.get("voice") == selected_voice
             and previous.get("audio_pipeline_version") == AUDIO_PIPELINE_VERSION
+            and previous.get("tts_rate") == TTS_RATE
             and previous.get("tail_silence_trimmed") is True
             and _has_audio_stream(mp3_path)
             and _has_audio_stream(wav_path)
@@ -334,6 +337,7 @@ def generate_audio_and_subtitles(
             "narration_text": narration_text,
             "narration_text_sha256": text_hash,
             "audio_pipeline_version": AUDIO_PIPELINE_VERSION,
+            "tts_rate": TTS_RATE,
             "tail_silence_trimmed": True,
         })
         # Persist each completed scene so a later TTS failure is resume-safe.
@@ -349,6 +353,7 @@ def generate_audio_and_subtitles(
         "audio_dir": str(audio_dir),
         "scene_count": len(manifest),
         "voice": selected_voice,
+        "tts_rate": TTS_RATE,
         "manifest": str(manifest_path),
         "subtitles": None,
         "reused_audio_scenes": reused_audio_scenes,

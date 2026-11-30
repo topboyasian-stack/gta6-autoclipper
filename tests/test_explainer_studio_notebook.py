@@ -60,33 +60,37 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
             self.assertNotIn(package, requirements)
 
 
-    def test_timing_recovery_uses_plan_then_prepare_cli_stages(self) -> None:
+    def test_timing_recovery_is_audio_only_and_never_replans(self):
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-        source = "\n".join(
+        source = "\\n".join(
             "".join(cell.get("source", []))
             if isinstance(cell.get("source", []), list)
             else cell.get("source", "")
             for cell in notebook.get("cells", [])
         )
-        plan_start = source.index("retry_plan_cmd = [")
-        plan_end = source.index("retry_prepare_cmd = list(prep_cmd)", plan_start)
-        plan_retry = source[plan_start:plan_end]
-        prepare_end = source.index("timing_metrics = read_prepared_narration_metrics()", plan_end)
-        prepare_retry = source[plan_end:prepare_end]
-        backup_start = source.index("timing_retry_backup =", plan_start)
-        retry_backup = source[backup_start:plan_end]
+        recovery_start = source.index(
+            "if not narration_timing_passes(timing_metrics):\\n        timing_failures ="
+        )
+        recovery_end = source.index(
+            "\\n    if not narration_timing_passes(timing_metrics):\\n        timing_report_path =",
+            recovery_start,
+        )
+        recovery = source[recovery_start:recovery_end]
 
-        self.assertIn('"--stage", "plan"', plan_retry)
-        self.assertIn('"--topic", CLEAN_TOPIC', plan_retry)
-        self.assertIn('"--topic-instructions", retry_instructions', plan_retry)
-        self.assertIn('"--force-plan"', plan_retry)
-        self.assertNotIn('prep_cmd.index("--topic")', source)
-        self.assertNotIn('retry_cmd.index("--topic")', source)
-        self.assertIn('retry_prepare_cmd.append("--force-audio")', prepare_retry)
-        self.assertIn('timing_retry_backup = LOCAL_OUTPUT_DIR / f"timing_retry_backup.', retry_backup)
-        self.assertIn('shutil.copytree(str(media_dir), str(backup_dir), dirs_exist_ok=True)', retry_backup)
-        self.assertIn('"--stage", "prepare"', source[source.index("prep_cmd = ["):source.index("if force_audio:", source.index("prep_cmd = ["))])
-        self.assertIn("The previous narration files remain preserved.", plan_retry)
+        self.assertIn('NARRATION_TTS_RATE = "-14%"', source)
+        self.assertIn('NARRATION_TTS_RATE = "-16%"', recovery)
+        self.assertIn('"MYSTERY_TTS_RATE": NARRATION_TTS_RATE', source)
+        self.assertIn('env["MYSTERY_TTS_RATE"] = NARRATION_TTS_RATE', recovery)
+        self.assertIn('"--stage", "audio"', recovery)
+        self.assertIn('"--force-audio"', recovery)
+        self.assertNotIn('"--stage", "plan"', recovery)
+        self.assertNotIn("retry_plan_cmd", source)
+        self.assertNotIn("retry_prepare_cmd", source)
+        self.assertIn("timing_retry_backup =", recovery)
+        self.assertIn('shutil.copytree(str(media_dir), str(backup_dir), dirs_exist_ok=True)', recovery)
+        self.assertIn("The approved script will be kept", recovery)
+        self.assertIn('saved_manifest.get("audio_pipeline_version") != 4', source)
+        self.assertIn('saved_manifest.get("tts_rate") != NARRATION_TTS_RATE', source)
 
     def test_topic_audio_caption_fixes_are_present(self) -> None:
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
@@ -97,16 +101,16 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
             for cell in notebook.get("cells", [])
         )
         self.assertIn("SERIES_QUEUE = {", source)
-        self.assertIn("rate=+0%|pitch=+0Hz", source)
+        self.assertIn("rate={NARRATION_TTS_RATE}|pitch=+0Hz", source)
         self.assertIn('Path(out_dir) / "audio" / "_probe_tmp"', source)
         self.assertIn("caption_style=CAPTION_STYLE", source)
         self.assertIn('"--topic", CLEAN_TOPIC', source)
         self.assertIn('"--topic-instructions", explainer_topic_prompt', source)
-        self.assertIn('"--stage", "plan"', source[source.index("retry_plan_cmd = ["):])
+        self.assertIn('"--stage", "plan"', source)
         self.assertIn('"--topic", CLEAN_TOPIC', source[source.index("retry_plan_cmd = ["):])
-        self.assertIn('retry_prepare_cmd.append("--force-audio")', source)
-        self.assertNotIn('retry_cmd[retry_cmd.index("--topic") + 1]', source)
-        self.assertNotIn('retry_cmd[retry_cmd.index("--topic") + 1] = retry_topic', source)
+        self.assertIn('"--force-audio"', source[source.index("retry_audio_cmd = ["):])
+        self.assertNotIn("retry_plan_cmd", source)
+        self.assertNotIn("MANDATORY TIMING RETRY", source)
         self.assertIn("def narration_timing_failure_reasons(metrics):", source)
 
 

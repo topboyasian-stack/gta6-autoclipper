@@ -26,15 +26,18 @@ class AudioPipelineTests(unittest.TestCase):
         self.audio = load_audio_module()
 
     def test_synthesize_retries_no_audio_received_and_atomically_saves_audio(self):
+        self.assertEqual(self.audio.AUDIO_PIPELINE_VERSION, 4)
         class NoAudioReceived(Exception):
             pass
 
         attempts = []
+        tts_options = []
 
         class FakeCommunicate:
             def __init__(self, text, voice, rate, pitch):
                 self.text = text
                 self.voice = voice
+                tts_options.append((rate, pitch))
 
             async def save(self, path):
                 attempts.append((self.text, self.voice))
@@ -57,6 +60,7 @@ class AudioPipelineTests(unittest.TestCase):
                 ))
 
             self.assertEqual(len(attempts), 2)
+            self.assertEqual(tts_options[0], (self.audio.TTS_RATE, "+0Hz"))
             self.assertEqual(target.read_bytes(), b"valid-mp3-data" * 40)
             self.assertFalse((Path(directory) / ".scene_001.pending.mp3").exists())
             sleep.assert_awaited_once_with(self.audio.TTS_RETRY_BASE_DELAY_SECONDS)
@@ -152,6 +156,9 @@ class AudioPipelineTests(unittest.TestCase):
                 [item["scene_number"] for item in final_manifest["scenes"]],
                 [1, 2],
             )
+            self.assertEqual(final_manifest["audio_pipeline_version"], 4)
+            self.assertEqual(final_manifest["tts_rate"], self.audio.TTS_RATE)
+            self.assertTrue(all(item["tts_rate"] == self.audio.TTS_RATE for item in final_manifest["scenes"]))
 
 
 if __name__ == "__main__":
