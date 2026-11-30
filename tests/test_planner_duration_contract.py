@@ -88,9 +88,28 @@ class PlannerDurationContractTests(unittest.TestCase):
     def test_planner_module_exposes_regex_to_explainer_validation(self):
         self.assertTrue(hasattr(planner, "re"))
         candidate = SimpleNamespace(scenes=[
-            SimpleNamespace(narration="I noticed the change, and we can see how you use it.")
+            SimpleNamespace(narration="I show you this mouse, and we trace change.")
+            for _ in range(12)
         ])
-        planner._validate_explainer_narration(candidate)
+        planner._validate_explainer_narration(candidate, expected_scene_count=12)
+
+    def test_oversized_explainer_is_rejected_before_audio_generation(self):
+        candidate = SimpleNamespace(scenes=[
+            SimpleNamespace(
+                narration="I show you how the wooden mouse changes the way people use computers every day"
+            )
+            for _ in range(12)
+        ])
+        with self.assertRaisesRegex(ValueError, "must contain 105-120 spoken words before TTS"):
+            planner._validate_explainer_narration(candidate, expected_scene_count=12)
+
+    def test_explainer_validator_checks_the_requested_scene_count(self):
+        candidate = SimpleNamespace(scenes=[
+            SimpleNamespace(narration="I show you this mouse, and we trace change.")
+            for _ in range(12)
+        ])
+        with self.assertRaisesRegex(ValueError, "requires exactly 11 scenes"):
+            planner._validate_explainer_narration(candidate, expected_scene_count=11)
 
     def test_explainer_validation_reports_missing_host_pronouns_without_name_error(self):
         candidate = SimpleNamespace(scenes=[
