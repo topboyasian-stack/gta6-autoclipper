@@ -146,8 +146,9 @@ another video's script or structure.
 - For the Pip explainer profile, every scene narration must contain 7–11 whitespace-separated spoken words and the
   complete 12-scene narration must contain 105–120 words. Use 110–116 as a preferred target, not a rejection rule.
   Count each scene by whitespace-separated spoken words and add all 12 counts before responding. Trim adjectives,
-  repeated phrases and filler; never exceed 120 words. These are preferred targets, not exact per-scene allocations;
-  a valid plan that passes the hard gate must not be rejected or regenerated merely for missing the preferred target.
+  repeated phrases and filler; never exceed 120 words. The hard acceptance gate is 7–11 words per scene and
+  105–120 words total. These are preferred targets, not exact per-scene allocations; a valid plan that passes
+  the hard acceptance gate must not be rejected or regenerated merely for missing the preferred target.
 - Include I, we and you naturally across the complete first-person host narration.
 """.strip()
     elif is_history_profile:
