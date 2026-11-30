@@ -112,6 +112,23 @@ class ExplainerEpisodeRecoveryTests(unittest.TestCase):
         self.assertEqual(ledger["next_episode_number"], 3)
         self.assertIn("EP03", project_id)
 
+    def test_load_or_init_ledger_retires_pending_episode_two_and_advances_cursor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ledger_path = Path(tmp) / "episode_ledger.json"
+            ledger_path.write_text(json.dumps({
+                "next_episode_number": 2,
+                "episodes": [{
+                    "episode_number": 2,
+                    "project_id": "20261128_114151_explainer_2d_EP02_legacy",
+                    "topic": "Why getting a raise still leaves most people broke",
+                    "status": "planned",
+                }],
+            }), encoding="utf-8")
+            ledger = self.runtime["load_or_init_ledger"](ledger_path)
+            self.assertEqual(ledger["episodes"][0]["status"], "skipped")
+            self.assertEqual(ledger["episodes"][0]["episode_number"], 2)
+            self.assertEqual(ledger["next_episode_number"], 3)
+
     def test_unlogged_episode_two_folder_is_retired_without_touching_artifacts(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
