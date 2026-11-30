@@ -133,6 +133,13 @@ class PipWordBudgetTests(unittest.TestCase):
         self.assertIn("1:17", str(caught.exception))
         self.assertIn("12:16", str(caught.exception))
 
+    def test_total_must_hit_110_to_116_even_inside_the_safety_gate(self) -> None:
+        from pipeline.models import EpisodePackage
+
+        package = EpisodePackage.model_validate(self.make_payload([9] * 12))
+        with self.assertRaisesRegex(ValueError, "required 12-scene target is 110–116"):
+            planner._validate_explainer_narration(package, expected_scene_count=12)
+
     def test_main_rejects_an_invalid_saved_pip_plan_before_reuse(self) -> None:
         import main as production_main
 
