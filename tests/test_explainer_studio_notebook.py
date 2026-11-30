@@ -37,10 +37,17 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         )
         guard = source.index("if (force_plan or not plan_path.is_file()) and not api_key:")
         dependency_install = source.index('ensure_python_deps(ROOT / "requirements-colab.txt")')
-        media_backup = source.index("shutil.move(str(media_dir), str(backup_dir))")
+        plan_validation = source.index(
+            'run_logged("Validate and save the replacement 12-scene episode plan", planning_cmd, env=env)'
+        )
+        media_backup = source.index(
+            "shutil.copytree(str(media_dir), str(backup_dir), dirs_exist_ok=True)"
+        )
 
         self.assertLess(guard, dependency_install)
-        self.assertLess(guard, media_backup)
+        self.assertLess(plan_validation, media_backup)
+        self.assertIn("Restored a working copy of previous", source)
+        self.assertNotIn("shutil.move(str(media_dir), str(backup_dir))", source)
         self.assertNotIn('ensure_python_deps(ROOT / "requirements.txt")', source)
         self.assertIn("No audio or caption files have been moved or overwritten.", source)
         self.assertIn("the plan needs regeneration; existing media will remain untouched until planning prerequisites pass.", source)
