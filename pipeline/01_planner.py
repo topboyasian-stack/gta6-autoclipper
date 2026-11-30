@@ -363,7 +363,17 @@ def _episode_from_response(response: Any) -> EpisodePackage:
 def _validate_history_dossier(topic_instructions: str) -> None:
     """Require a substantial, link-backed research dossier before historical planning."""
     dossier = str(topic_instructions or "").strip()
-    urls = list(dict.fromkeys(re.findall(r"https?://\\S+", dossier)))
+    urls = []
+    for token in dossier.split():
+        if token.startswith(("http://", "https://")):
+            urls.append(token.rstrip(".,;)]"))
+    urls = list(dict.fromkeys(urls))
+    has_claim_heading = any(
+        line.lstrip("# ").strip().lower().startswith(
+            ("claim ledger", "key claims", "documented claims")
+        )
+        for line in dossier.splitlines()
+    )
     if len(dossier) < 600:
         raise ValueError(
             "Historical documentary planning is blocked: the supplied research dossier is too short. "
@@ -374,12 +384,11 @@ def _validate_history_dossier(topic_instructions: str) -> None:
             "Historical documentary planning is blocked: the dossier must contain at least three distinct "
             "source URLs. Include primary records or institutional/academic sources where available."
         )
-    if not re.search(r"(?im)^#{1,4}\\s*(?:claim ledger|key claims|documented claims)", dossier):
+    if not has_claim_heading:
         raise ValueError(
             "Historical documentary planning is blocked: the dossier needs a clearly headed Claim Ledger "
             "or Documented Claims section."
         )
-
 
 def _validate_history_documentary_narration(
     package: EpisodePackage,
