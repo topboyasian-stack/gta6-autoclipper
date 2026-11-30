@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -261,6 +262,19 @@ def _episode_from_response(response: Any) -> EpisodePackage:
     return package
 
 
+def _validate_explainer_narration(package: EpisodePackage) -> None:
+    """Validate Pip's host voice using this planner module's own imported regex namespace."""
+    narration_text = " ".join(scene.narration.strip() for scene in package.scenes)
+    present = set(re.findall(r"\b(i|we|you)\b", narration_text.lower()))
+    required = {"i", "we", "you"}
+    missing = sorted(required - present)
+    if missing:
+        raise ValueError(
+            "Pip narration must use first-person host language with I, we, and you; "
+            f"missing: {', '.join(missing)}."
+        )
+
+
 def generate_episode(
     topic: str, output_dir: Path, scene_count: int = DEFAULT_SCENE_COUNT,
     api_key: str | None = None, primary_model: str | None = None,
@@ -307,17 +321,7 @@ def generate_episode(
             if os.getenv("MYSTERY_PLANNER_PROFILE", "").strip().lower() in {
                 "pip_pattern_explainer", "educational_explainer", "pip_pattern"
             }:
-                narration_text = " ".join(
-                    scene.narration.strip() for scene in candidate_package.scenes
-                )
-                present = set(re.findall(r"\b(i|we|you)\b", narration_text.lower()))
-                required = {"i", "we", "you"}
-                missing = sorted(required - present)
-                if missing:
-                    raise ValueError(
-                        "Pip narration must use first-person host language with I, we, and you; "
-                        f"missing: {', '.join(missing)}."
-                    )
+                _validate_explainer_narration(candidate_package)
             package = candidate_package
             used_model = model
             print(f"Gemini planner: validated {len(package.scenes)} scenes.", flush=True)
