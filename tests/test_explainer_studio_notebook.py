@@ -41,6 +41,10 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertIn("caption_style=CAPTION_STYLE", source)
         self.assertIn('"--topic", CLEAN_TOPIC', source)
         self.assertIn('"--topic-instructions", explainer_topic_prompt', source)
+        self.assertIn('retry_cmd[retry_cmd.index("--topic") + 1] = CLEAN_TOPIC', source)
+        self.assertIn('retry_cmd[retry_cmd.index("--topic-instructions") + 1] = retry_instructions', source)
+        self.assertNotIn('retry_cmd[retry_cmd.index("--topic") + 1] = retry_topic', source)
+        self.assertIn("def narration_timing_failure_reasons(metrics):", source)
 
 
 if __name__ == "__main__":
