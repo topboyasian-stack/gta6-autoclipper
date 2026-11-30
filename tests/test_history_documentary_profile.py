@@ -121,6 +121,8 @@ class HistoricalNotebookIsolationTests(unittest.TestCase):
         self.assertIn("def load_approved_history_dossier()", source)
         self.assertIn("history_dossier_text", source)
         self.assertIn('VOICE = "en-US-AndrewMultilingualNeural"', source)
+        self.assertNotIn("en-US-BrianMultilingualNeural", source)
+        self.assertNotIn("en-GB-RyanNeural", source)
         self.assertIn('NARRATION_TTS_RATE = "-14%"', source)
         self.assertIn('GENERATE_STEP_CARDS = "false"', source)
 
