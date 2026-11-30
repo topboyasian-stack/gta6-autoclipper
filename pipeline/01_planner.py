@@ -254,7 +254,7 @@ def generate_episode(
                 narration_text = " ".join(
                     scene.narration.strip() for scene in candidate_package.scenes
                 )
-                present = set(re.findall(r"\\b(i|we|you)\\b", narration_text.lower()))
+                present = set(re.findall(r"\b(i|we|you)\b", narration_text.lower()))
                 required = {"i", "we", "you"}
                 missing = sorted(required - present)
                 if missing:
