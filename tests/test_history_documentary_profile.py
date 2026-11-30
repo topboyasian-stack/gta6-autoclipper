@@ -68,7 +68,7 @@ class HistoricalPlannerProfileTests(unittest.TestCase):
             )
 
         self.assertIn("serious, intelligent, restrained", prompt)
-        self.assertIn("Use only the facts supported by the supplied research dossier", prompt)
+        self.assertIn("MUST use only the facts supported by the supplied research dossier", prompt)
         self.assertIn("Do not invent dialogue", prompt)
         self.assertIn("Pip is a contemporary guide", prompt)
         self.assertIn("105–120 spoken words", prompt)
