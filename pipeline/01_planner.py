@@ -327,7 +327,9 @@ def generate_episode(
     retry_options = types.HttpRetryOptions(
         attempts=PLANNER_RETRY_ATTEMPTS, initial_delay=PLANNER_RETRY_INITIAL_DELAY_SECONDS,
         max_delay=PLANNER_RETRY_MAX_DELAY_SECONDS, exp_base=2.0, jitter=1.0,
-        http_status_codes=[408, 429, 500, 502, 503, 504],
+        # 429 often signals exhausted project/model quota (including daily limits).
+        # Do not retry it automatically; test the next configured model instead.
+        http_status_codes=[408, 500, 502, 503, 504],
     )
     client = genai.Client(api_key=key, http_options=types.HttpOptions(timeout=180000, retry_options=retry_options))
     candidates = []
