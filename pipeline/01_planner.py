@@ -145,6 +145,8 @@ another video's script or structure.
         narration_budget_rules = """
 - For the Pip explainer profile, every scene narration must contain 7–11 whitespace-separated spoken words and the
   complete 12-scene narration must contain 105–120 words. Use 110–116 as a preferred target, not a rejection rule.
+  Count each scene by whitespace-separated spoken words and add all 12 counts before responding. Trim adjectives,
+  repeated phrases and filler; never exceed 120 words.
 - Include I, we and you naturally across the complete first-person host narration.
 """.strip()
     elif is_history_profile:
