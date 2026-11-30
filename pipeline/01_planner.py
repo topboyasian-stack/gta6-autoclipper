@@ -300,8 +300,11 @@ def _validate_explainer_narration(
     issues = []
     if not 105 <= total_words <= 120:
         issues.append(
-            f"total is {total_words} words; the accepted range is 105–120 "
-            "(aim for 110–116)"
+            f"total is {total_words} words; the absolute safety gate is 105–120"
+        )
+    if not 110 <= total_words <= 116:
+        issues.append(
+            f"total is {total_words} words; the required 12-scene target is 110–116"
         )
     invalid_scenes = [
         f"{index}:{count}"
