@@ -133,6 +133,22 @@ class PipWordBudgetTests(unittest.TestCase):
         self.assertIn("1:17", str(caught.exception))
         self.assertIn("12:16", str(caught.exception))
 
+    def test_main_rejects_an_invalid_saved_pip_plan_before_reuse(self) -> None:
+        import main as production_main
+
+        payload = self.make_payload([17] * 10 + [16] * 2)
+        with tempfile.TemporaryDirectory() as output_dir:
+            episode_path = Path(output_dir) / "episode.json"
+            episode_path.write_text(json.dumps(payload), encoding="utf-8")
+            with patch.dict(os.environ, {"MYSTERY_PLANNER_PROFILE": "pip_pattern_explainer"}):
+                with self.assertRaisesRegex(ValueError, "does not pass the current narration word-budget gate"):
+                    production_main._plan(
+                        "A technology history",
+                        Path(output_dir),
+                        scene_count=12,
+                        force=False,
+                    )
+
     def test_first_same_model_repair_is_tried_before_fallback(self) -> None:
         invalid = self.response([17] * 10 + [16] * 2)
         repaired = self.response([10] * 4 + [9] * 8)
