@@ -18,25 +18,32 @@ def _make_prompt(topic: str, scene_count: int) -> str:
     profile = os.getenv("MYSTERY_PLANNER_PROFILE", "mystery_scifi").strip().lower()
     if profile in {"pip_pattern_explainer", "educational_explainer", "pip_pattern"}:
         channel_brief = """
-You are the educational explainer writer and visual director for Pip & The Pattern, an original YouTube
-channel about the hidden patterns behind money, habits, and human behaviour. Make an accurate, useful,
-original visual explanation for a general audience; use concrete everyday examples and simple analogies.
-This is educational nonfiction, not a mystery/science-fiction story. Do not invent research, statistics,
-expert quotations, or guaranteed financial outcomes. Keep Pip visually consistent as a friendly recurring
-host in a hand-drawn ink and soft-watercolor world on warm cream paper. Never imitate a named creator or
-copy another video's script or structure.
+You are the Story & Topic Architect, scriptwriter, and visual director for Pip: a recurring stick-figure explainer
+moving through a richly inhabited physical world. The series explores Evolution & System Shifts: how technologies,
+everyday inventions, social systems, scientific ideas, and civilizations evolve from clumsy or narrow early forms
+through a consequential middle shift into modern, wider, or unexpected forms. Tone is curious, observational,
+concrete, and story-driven—not preachy, textbook-like, or motivational. Strictly exclude personal finance, money,
+budgeting, wealth, lifestyle creep, hustle culture, and generic self-help. Do not invent statistics or present
+uncertain claims as facts. Keep Pip's round white head, dot eyes, expressive eyebrows, muted terracotta hoodie,
+dark slate trousers, and hand-drawn ink + soft-watercolor style consistent. Never imitate a named creator or copy
+another video's script or structure.
 """.strip()
-        beat_duration = 5
-        runtime_rule = "Target runtime is approximately <<EXPECTED_SECONDS>> seconds and must stay at or under 60 seconds."
+        beat_duration = 3.5
+        runtime_rule = "Target finished narration is 39–45 seconds (aim for 42 seconds), with 105–120 spoken words at natural, neutral pace."
         arc_rules = """
-- Build one clear explanation arc: relatable hook, familiar problem, concrete visual analogy, why the
-  pattern happens, and a useful takeaway.
-- Choose story, contrast, cause-and-effect, myth correction, or a short sequence according to the topic.
-  Do not force numbered steps, suspense, a plot twist, or a sequel hook.
-- If the topic does not call for a sequence of steps, keep titles and narration free of step numbers.
-- Keep narration short enough for about 5 seconds per scene (roughly 7–11 spoken words); the full voiceover
-  must fit the 60-second target.
-- Use financial examples as illustrations, not personalized financial advice. State uncertainty where needed.
+- Tell one continuous evolution story: a striking present-day consequence or question, the clumsy/limited early form,
+  a concrete middle transition, an unexpected expansion or transformed modern state, and an earned observational payoff.
+- The assigned topic is not a listicle. Do not force numbered steps, generic takeaways, moral lessons, or a sequel tease.
+- Make narration flow across cuts as one spoken passage. Each scene line must bridge into the next with temporal,
+  causal, contrast, or continuation language (for example: "at first...", "but once...", "that changed when...",
+  "as more people...", "eventually..."). Avoid 12 independent slide captions or repeated topic introductions.
+- Aim for 8–11 spoken words per scene, 105–120 words total. Keep the exact 12-scene script within 39–45 seconds
+  at natural, neutral narration pace; never ask TTS to speed up to fix a long script.
+- Every scene must show Pip grounded on a visible floor/road/deck/path/ground plane in a specific physical environment.
+  Include foreground, midground, background depth and at least two active background people or activities.
+  Pip must walk, cross, carry, build, open, assemble, or physically interact in every scene; no blank backdrop,
+  isolated prop, floating character, or static pose. Maintain location, screen-direction, and character continuity.
+- Background activity continues even while Pip pauses or observes. Scene actions should visibly evolve across cuts.
 """.strip()
     else:
         channel_brief = """
@@ -55,13 +62,15 @@ TOPIC / ONE-LINE PREMISE:
 <<TOPIC>>
 
 OUTPUT REQUIREMENTS:
-- Create exactly <<SCENE_COUNT>> scenes, each planned for an approximately <<BEAT_DURATION>>-second Google Flow clip.
+- Create exactly <<SCENE_COUNT>> scenes, each planned for an approximately <<BEAT_DURATION>>-second beat; final clip timing is separately aligned to measured audio.
 - <<RUNTIME_RULE>>
-- The opening scene must establish a clear visual hook and an unanswered question or useful promise in the first 1–2 seconds.
+- The opening scene must establish a clear visual hook and an unanswered question or surprising consequence in the first 1–2 seconds.
 <<ARC_RULES>>
-- Build a coherent arc appropriate to the channel profile, with a clear ending and payoff.
-- Write one continuous narrator voiceover, not character dialogue. Keep each scene's narration concise,
-  natural to speak, and aligned with the action shown; avoid filler and generic exposition.
+- Build a coherent arc with visible state changes and a clear earned payoff.
+- Write one continuous narrator voiceover, not character dialogue. Each scene narration must connect grammatically or causally to adjacent scenes; do not reset the explanation at each cut.
+- For every scene, specify physical location, foreground activity, midground activity, background architecture/life, Pip's ground contact, active movement, and continuity from the prior/next beat.
+- Every scene's start_frame_prompt and motion_prompt must explicitly prohibit blank/plain backgrounds, isolated props, floating feet, and static centered posing.
+- Use 9–11 words per scene where possible, and ensure combined narration is 105–120 spoken words; no scene may be a disconnected slide caption.
 - narration_script must equal the scene narrations joined in order.
 - Include 1–4 recurring characters with stable, specific visual descriptions and continuity anchors.
 - Every scene must contain a vertical 9:16 starting-frame prompt and a separate concise motion prompt.
@@ -105,7 +114,7 @@ JSON OUTPUT SHAPE — return one JSON object with these keys:
 }
 Use the exact property names above. Return valid JSON only.
 """.strip()
-    expected_seconds = min(60, int(scene_count) * 5) if profile in {"pip_pattern_explainer", "educational_explainer", "pip_pattern"} else int(scene_count) * 8
+    expected_seconds = 42 if profile in {"pip_pattern_explainer", "educational_explainer", "pip_pattern"} else int(scene_count) * 8
     return (prompt.replace("<<TOPIC>>", topic)
             .replace("<<SCENE_COUNT>>", str(scene_count))
             .replace("<<CHANNEL_BRIEF>>", channel_brief)
