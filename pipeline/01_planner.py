@@ -63,6 +63,9 @@ STORY, PACING & VISUAL BEATS:
 """.strip()
 
 
+_PIP_12_SCENE_WORD_TARGETS = (9, 10, 10, 10, 9, 9, 9, 9, 9, 9, 9, 9)  # 111 words total
+
+
 def _make_prompt(topic: str, scene_count: int, topic_instructions: str = "") -> str:
     profile = os.getenv("MYSTERY_PLANNER_PROFILE", "mystery_scifi").strip().lower()
     if profile in {"pip_pattern_explainer", "educational_explainer", "pip_pattern"}:
@@ -88,11 +91,13 @@ another video's script or structure.
 - Make narration flow across cuts as one spoken passage. Each scene line must bridge into the next with temporal,
   causal, contrast, or continuation language (for example: "at first...", "but once...", "that changed when...",
   "as more people...", "eventually..."). Avoid 12 independent slide captions or repeated topic introductions.
-- For a 12-scene Pip episode, aim for exactly 9–10 spoken words in each scene and a total of 110–116 words.
-  Strict per-scene bounds are 7–11 words; the absolute total acceptance gate is 105–120 words.
-  Count the spoken words in every scene narration before responding. Then add the 12 scene counts and verify
-  the total. Trim adjectives, repeated topic phrases, and filler; do not exceed 120 words under any circumstance.
-  Count whitespace-separated spoken words consistently; punctuation does not add words and a hyphenated term counts as one.
+- For exactly 12 Pip scenes, use this fixed narration word allocation by scene number:
+  1=9, 2=10, 3=10, 4=10, and 5–12=9 words each (111 words total).
+  Each scene narration must match its assigned count exactly; do not treat the allocation as a suggestion.
+  The strict per-scene safety bounds are 7–11 words and the absolute total safety gate is 105–120 words.
+  Count each scene by whitespace-separated spoken words, add all 12 counts, and verify the total before responding.
+  Trim adjectives, repeated topic phrases, and filler; never exceed 120 words under any circumstance.
+  Punctuation does not add words and a hyphenated term counts as one whitespace-delimited word.
   Keep the exact 12-scene script within 39–45 seconds at natural, neutral narration pace; never ask TTS to speed up
   to fix a long script.
 - Every scene must show Pip grounded on a visible floor/road/deck/path/ground plane in a specific physical environment.
@@ -340,6 +345,18 @@ def _build_explainer_repair_prompt(
         f"scene {index}: {count}" for index, count in enumerate(counts, start=1)
     )
     current_total = sum(counts)
+    if len(counts) == 12:
+        target_counts = list(_PIP_12_SCENE_WORD_TARGETS)
+        target_total = sum(target_counts)
+    else:
+        target_counts = [9] * len(counts)
+        for index in range(min(max(0, 111 - sum(target_counts)), len(target_counts))):
+            target_counts[index] += 1
+        target_total = sum(target_counts)
+    target_summary = ", ".join(
+        f"scene {index}: exactly {target} words (current {current}, {target-current:+d} needed)"
+        for index, (current, target) in enumerate(zip(counts, target_counts), start=1)
+    )
     current_json = json.dumps(
         package.model_dump(mode="json"),
         ensure_ascii=False,
@@ -353,16 +370,18 @@ def _build_explainer_repair_prompt(
         + str(max_repair_attempts)
         + "\nThe previous JSON was structurally valid, but its narration failed validation. "
         + "Repair the existing episode; do not start a new concept.\n"
-        + f"Measured current total: {current_total} spoken words.\n"
-        + f"Measured per-scene counts: {count_summary}.\n"
-        + f"Validation feedback: {validation_error}\n"
-        + "Rewrite only scenes[].narration and narration_script. Preserve the title, topic, synopsis, "
-        + "characters, scene order, scene titles, visual prompts, camera directions, continuity notes, "
-        + "and thumbnail prompts exactly.\n"
-        + "For exactly 12 scenes, aim for 9–10 spoken words in every scene and 110–116 words total. "
-        + "Every scene must be within 7–11 words and the absolute total must be within 105–120 words. "
-        + "Count each scene using whitespace-separated spoken words, add the counts, and verify them "
-        + "before returning. Trim adjectives, repeated phrases, and filler; never exceed 120 words.\n"
+        + f"Measured current total: {current_total} spoken words.\\n"
+        + f"Measured per-scene counts: {count_summary}.\\n"
+        + f"Measured target allocation (total {target_total}): {target_summary}.\\n"
+        + f"Validation feedback: {validation_error}\\n"
+        + "This is a mechanical word-budget repair, not a new draft. Rewrite only scenes[].narration and "
+        + "narration_script. Preserve the title, topic, synopsis, characters, scene order, scene titles, "
+        + "visual prompts, camera directions, continuity notes, and thumbnail prompts exactly.\\n"
+        + "For 12 scenes, the exact required counts are 9,10,10,10,9,9,9,9,9,9,9,9 in scene order "
+        + "(111 words total). Each scene must match its assigned count exactly, not approximately. "
+        + "Count with whitespace-separated words. Punctuation does not add a word. A hyphenated term is "
+        + "one word. Do not repeat the previous rejected narration or its total. Never return a 102-word draft. "
+        + "Verify the 12 counts and their sum before returning.\\n"
         + "Keep the narration visually synchronized with its existing scene action and keep one continuous "
         + "spoken passage. Include I, we, and you naturally across the complete narration.\n"
         + "Return the complete corrected JSON object in the exact required schema, with no Markdown fences. "
@@ -411,8 +430,12 @@ def generate_episode(
     used_model = None
     for model in candidates:
         try:
-            print(f"Gemini planner: requesting {scene_count} vertical Shorts scenes from {model} "
-                  f"(up to {PLANNER_RETRY_ATTEMPTS} transient retries)…", flush=True)
+            print(
+                f"Gemini planner: requesting {scene_count} vertical Shorts scenes from {model} "
+                f"(up to {PLANNER_RETRY_ATTEMPTS} retries for transient 408/5xx errors; "
+                "quota 429 responses are not retried)…",
+                flush=True,
+            )
             response = client.models.generate_content(
                 model=model, contents=_make_prompt(topic, int(scene_count), topic_instructions=topic_instructions),
                 config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.8),
