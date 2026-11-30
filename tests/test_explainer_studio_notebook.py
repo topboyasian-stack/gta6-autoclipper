@@ -81,6 +81,8 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertNotIn('prep_cmd.index("--topic")', source)
         self.assertNotIn('retry_cmd.index("--topic")', source)
         self.assertIn('retry_prepare_cmd.append("--force-audio")', prepare_retry)
+        self.assertIn('timing_retry_backup = LOCAL_OUTPUT_DIR / f"timing_retry_backup.', prepare_retry)
+        self.assertIn('shutil.copytree(str(media_dir), str(backup_dir), dirs_exist_ok=True)', prepare_retry)
         self.assertIn('"--stage", "prepare"', source[source.index("prep_cmd = ["):source.index("if force_audio:", source.index("prep_cmd = ["))])
         self.assertIn("The previous narration files remain preserved.", plan_retry)
 
