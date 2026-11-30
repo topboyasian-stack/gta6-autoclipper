@@ -73,7 +73,7 @@ class HistoricalPlannerProfileTests(unittest.TestCase):
         self.assertIn("Do not fill evidence gaps with guesses", prompt)
         self.assertIn("Pip is a contemporary guide", prompt)
         self.assertIn("105–120 spoken words", prompt)
-        self.assertIn("The computer mouse", prompt.lower())
+        self.assertIn("the computer mouse", prompt.lower())
         self.assertNotIn("Every scene must show Pip grounded", prompt)
         self.assertNotIn("<<REFERENCE_STICK_FLOW>>", prompt)
 
