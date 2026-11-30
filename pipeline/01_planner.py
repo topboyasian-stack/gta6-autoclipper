@@ -63,12 +63,57 @@ STORY, PACING & VISUAL BEATS:
 """.strip()
 
 
+HISTORY_DOCUMENTARY_VISUAL_CONTRACT = """
+PIP HISTORICAL DOCUMENTARY — VISUAL + STORY CONTRACT
+
+CHANNEL IDENTITY:
+- Pip remains the calm, recognisable documentary host and first-person narrator. Preserve Pip's established
+  round white head, dot eyes, expressive eyebrows, muted terracotta hoodie and dark slate trousers.
+- Pip is a contemporary guide, not a participant in past events. Show Pip only in intentional present-day
+  host, archive-table, map-room, or transition shots explicitly assigned to Pip. Never insert Pip into a
+  historical reenactment or make historical figures resemble Pip.
+- The historical subject, people, artifacts and documented events—not a cartoon character—are the visual focus.
+
+HISTORICAL RECONSTRUCTION:
+- Use cinematic, naturalistic documentary reconstruction with period-accurate architecture, tools, clothing,
+  materials, interfaces, geography and lighting. Avoid children's storybook illustration, cute expressions,
+  exaggerated cartoon acting, fantasy styling or generic futuristic imagery.
+- Reconstruct only details supported by the research dossier or clearly ordinary period context. Do not invent
+  a recognisable artifact, document, quotation, location detail or historical action and present it as authentic.
+- When the exact appearance of an object is uncertain, use a restrained close-up, silhouette, labeled-free
+  technical diagram or neutral reconstruction rather than false precision.
+- Never create fake archival photographs, newspaper pages, patent pages, museum labels, signatures, seals,
+  logos or legible text. Do not imply an AI reconstruction is a real archival photograph.
+- Prefer grounded visual evidence: surviving artifacts, patent drawings, dated photographs, demonstrable
+  mechanisms, period-accurate workshops, maps and technical cutaways.
+
+DOCUMENTARY CINEMATOGRAPHY:
+- Vertical 9:16, composed for mobile viewing, with cinematic documentary lighting, purposeful camera movement,
+  realistic scale and a clear subject. Vary macro details, medium action, wide establishing shots, diagrams
+  and source-artifact views to serve the story.
+- Every scene identifies its period, location when known, central object/person/action, camera framing and
+  movement. Maintain continuity of artifact design, clothing, light, geography and screen direction.
+- Do not put captions, labels, subtitles, logos, watermarks or generated lettering inside Flow imagery.
+  Captions are added in post in the existing lower safe zone.
+- Do not force step cards, listicle layouts, moral lessons, fictional dialogue or unrelated filler.
+
+STORY:
+- Build a continuous, evidence-led historical account: hook, origin and context, turning points, overlooked
+  detail or correction, later adoption/evolution, and a grounded ending.
+- Pip may introduce the question or return briefly to interpret evidence, but must not dominate reenactments.
+- Each visual must directly represent the historical moment described in its own narration line.
+""".strip()
+
+
 _PIP_12_SCENE_WORD_TARGETS = (9, 10, 10, 10, 9, 9, 9, 9, 9, 9, 9, 9)  # 111 words total
 
 
 def _make_prompt(topic: str, scene_count: int, topic_instructions: str = "") -> str:
     profile = os.getenv("MYSTERY_PLANNER_PROFILE", "mystery_scifi").strip().lower()
-    if profile in {"pip_pattern_explainer", "educational_explainer", "pip_pattern"}:
+    is_pip_profile = profile in {"pip_pattern_explainer", "educational_explainer", "pip_pattern"}
+    is_history_profile = profile in {"pip_history_documentary", "history_documentary"}
+
+    if is_pip_profile:
         channel_brief = """
 You are the Story & Topic Architect, scriptwriter, and visual director for Pip: a recurring stick-figure explainer
 moving through a richly inhabited physical world. The series explores Evolution & System Shifts: how technologies,
@@ -81,7 +126,6 @@ dark slate trousers, and hand-drawn ink + soft-watercolor style consistent. Neve
 another video's script or structure.
 """.strip()
         reference_contract = REFERENCE_STICK_FLOW_V1
-        # ScenePlan requires whole seconds (4–10); measured narration is aligned later.
         beat_duration = 4
         runtime_rule = "Target finished narration is 39–45 seconds (aim for 42 seconds), aiming for 110–116 spoken words; the hard acceptance gate remains 105–120 words at a natural, neutral pace."
         arc_rules = """
@@ -89,25 +133,65 @@ another video's script or structure.
   a concrete middle transition, an unexpected expansion or transformed modern state, and an earned observational payoff.
 - The assigned topic is not a listicle. Do not force numbered steps, generic takeaways, moral lessons, or a sequel tease.
 - Make narration flow across cuts as one spoken passage. Each scene line must bridge into the next with temporal,
-  causal, contrast, or continuation language (for example: "at first...", "but once...", "that changed when...",
-  "as more people...", "eventually..."). Avoid 12 independent slide captions or repeated topic introductions.
-- For exactly 12 Pip scenes, target 9–10 spoken words per scene and 110–116 words total.
-  These are preferred targets, not exact per-scene allocations. The hard acceptance gate is 7–11 words
-  in every scene and 105–120 words total. A narration inside those hard bounds is valid and must not be
-  rejected or regenerated merely because it misses the preferred target.
-  Count each scene by whitespace-separated spoken words and add all 12 counts before responding.
-  Trim adjectives, repeated topic phrases, and filler; never exceed 120 words under any circumstance.
-  Punctuation does not add words and a hyphenated term counts as one whitespace-delimited word.
-  Keep the exact 12-scene script within 39–45 seconds at natural, neutral narration pace; never ask TTS to speed up
-  to fix a long script.
-- Every scene must show Pip grounded on a visible floor/road/deck/path/ground plane in a specific physical environment.
-  Include foreground, midground, background depth and at least two active background people or activities.
-  Pip must walk, cross, carry, build, open, assemble, or physically interact in every scene; no blank backdrop,
-  isolated prop, floating character, or static pose. Maintain location, screen-direction, and character continuity.
-- Background activity continues even while Pip pauses or observes. Scene actions should visibly evolve across cuts.
-- Pip is the narrator and on-screen host, speaking in first person directly to the viewer, not being described from outside.
-- Use natural first-person host language throughout the complete voiceover: include "I" for Pip's observations,
-  "we" for shared discovery, and "you" to guide the viewer. All three must appear naturally in the scene narration.
+  causal, contrast, or continuation language. Avoid 12 independent slide captions or repeated topic introductions.
+- For exactly 12 Pip scenes, target 9–10 spoken words per scene and 110–116 words total. The hard acceptance
+  gate is 7–11 words in every scene and 105–120 words total. Never add filler to reach a preferred target.
+- Pip is the narrator and visible on-screen host in this illustrated explainer profile.
+""".strip()
+        scene_specific_rules = """
+- Every scene must show Pip grounded in a specific physical environment, with foreground, midground and background
+  depth, active secondary details, purposeful movement and continuity. Do not use blank backgrounds or isolated props.
+""".strip()
+        narration_budget_rules = """
+- For the Pip explainer profile, every scene narration must contain 7–11 whitespace-separated spoken words and the
+  complete 12-scene narration must contain 105–120 words. Use 110–116 as a preferred target, not a rejection rule.
+- Include I, we and you naturally across the complete first-person host narration.
+""".strip()
+    elif is_history_profile:
+        channel_brief = """
+You are the senior historical documentary writer, evidence editor and visual director for Pip, a recognisable
+documentary host whose channel investigates the real evolution of inventions, technologies, systems and people.
+The audience is general adult viewers. The tone is serious, intelligent, restrained, investigative and cinematic.
+Pip remains the first-person narrator, but is not a children's character: no childish phrasing, cute jokes, forced
+lessons, exaggerated wonder, generic motivation or simplified fairy-tale explanations. Tell documented stories,
+including overlooked details and corrections to popular myths, without sensationalising them.
+You MUST use only the facts supported by the supplied research dossier. Do not invent dates, quotations, statistics,
+attributions, scenes, motives, dialogue, awards, "firsts" or causal links. Do not fill evidence gaps with guesses.
+If reputable sources disagree, state the disagreement carefully or omit the disputed detail; never silently choose
+the more dramatic version. Distinguish documented fact from interpretation and uncertainty. Do not imitate a
+named creator or copy another video's script or structure.
+""".strip()
+        reference_contract = HISTORY_DOCUMENTARY_VISUAL_CONTRACT
+        beat_duration = 4
+        runtime_rule = "Target finished narration is 39–45 seconds (aim for 42 seconds), with 105–120 spoken words at a measured, natural documentary pace."
+        arc_rules = """
+- Build one continuous historical account, not a listicle: open with a consequential detail or corrected assumption;
+  establish the historical problem and context; trace the documented origin; show key technical or social turning
+  points; reveal an overlooked fact or carefully sourced correction; and end with the historical significance.
+- Keep chronology accurate. Do not collapse separate prototypes, demonstrations, patents, commercial releases or
+  later redesigns into one event. Name people only for contributions supported by the dossier.
+- Do not write invented dialogue, fabricated first-person quotations, dramatic private thoughts or reconstructed
+  conversations. Do not describe a scene as "the moment" unless the dossier documents it.
+- Pip speaks as a composed documentary host. Use "I", "we" and "you" naturally, without making the voice chatty,
+  childish or self-congratulatory. Most sentences should focus on the historical actors and evidence.
+- A surprising fact is valuable only when the source supports it. No conspiracy framing, false mystery or
+  unsupported "secret they hid" claims.
+""".strip()
+        scene_specific_rules = """
+- Every scene must specify the historical date or period when known, location when known, the documented person,
+  artifact or action being shown, and a visually clear camera treatment. Pip appears only when scene.character_ids
+  explicitly includes "pip"; otherwise show the period reconstruction without Pip. Never place the modern host
+  inside a historical event.
+- Visual prompts must distinguish genuine archival/source material from cinematic reconstruction. Never generate
+  fake readable documents, patent pages, newspaper clippings, museum labels or quotations.
+""".strip()
+        narration_budget_rules = """
+- Use exactly 12 scenes. Each narration line must contain 7–11 whitespace-separated spoken words and the complete
+  narration must contain 105–120 words. Aim for natural 39–45 second narration; never speed up TTS to force the fit.
+- Include Pip's first-person host language ("I", "we" and "you") naturally across the complete narration, but keep
+  the overall register serious and documentary-like.
+- Do not place source citations in spoken narration. Preserve source titles, URLs, caveats and disputed-claim notes
+  in the project research dossier and in content_notes where appropriate.
 """.strip()
     else:
         channel_brief = """
@@ -120,6 +204,14 @@ Tone: suspenseful, grounded, cinematic, intelligent.
         beat_duration = 8
         runtime_rule = "Target runtime is approximately <<EXPECTED_SECONDS>> seconds; keep it suitable for a vertical YouTube Short."
         arc_rules = "Build one clear story arc: hook, escalation, discovery or reversal, and satisfying ending/payoff."
+        scene_specific_rules = """
+- Specify the physical setting, visible activity, camera framing, movement, and continuity needed to make each
+  scene visually legible and internally consistent.
+""".strip()
+        narration_budget_rules = """
+- Do not force the Pip explainer word budget onto mystery/science-fiction stories.
+""".strip()
+
     prompt = """
 <<CHANNEL_BRIEF>>
 
@@ -131,33 +223,25 @@ ADDITIONAL EPISODE INSTRUCTIONS (constraints only; never copy these into the epi
 
 OUTPUT REQUIREMENTS:
 - Create exactly <<SCENE_COUNT>> scenes, each planned for an approximately <<BEAT_DURATION>>-second beat; final clip timing is separately aligned to measured audio.
-- `duration_seconds` must be a whole-number integer from 4 through 10; never return a fractional duration. For Pip's short explainer, 4 seconds is a planning estimate per visual beat, while measured narration timing is aligned downstream.
+- `duration_seconds` must be a whole-number integer from 4 through 10; never return a fractional duration.
 - <<RUNTIME_RULE>>
 - The opening scene must establish a clear visual hook and an unanswered question or surprising consequence in the first 1–2 seconds.
 <<ARC_RULES>>
 
-REFERENCE_STICK_FLOW_V1 CONTRACT:
+REFERENCE VISUAL + STORY CONTRACT:
 <<REFERENCE_STICK_FLOW>>
-- Build a coherent arc with visible state changes and a clear earned payoff.
-- Write one continuous narrator voiceover, not character dialogue. Each scene narration must connect grammatically or causally to adjacent scenes; do not reset the explanation at each cut.
-- For every scene, specify physical location, foreground activity, midground activity, background architecture/life, Pip's ground contact, active movement, and continuity from the prior/next beat.
-- Every scene's start_frame_prompt and motion_prompt must explicitly prohibit blank/plain backgrounds, isolated props, floating feet, and static centered posing.
-- For Pip's 12-scene explainer, aim for 9–10 spoken words per scene (strictly 7–11) and 110–116 words total
-  (hard acceptance gate 105–120). Count every scene narration and the combined total before responding; trim
-  adjectives, repeated phrases, and filler so the combined narration never exceeds 120 words. No scene may be a disconnected slide caption.
+<<SCENE_SPECIFIC_RULES>>
+<<NARRATION_BUDGET_RULES>>
 - narration_script must equal the scene narrations joined in order.
-- Include 1–4 recurring characters with stable, specific visual descriptions and continuity anchors.
+- Include the recurring Pip character sheet as a stable host reference. Scenes may omit Pip from character_ids when the scene is a historical reconstruction; include Pip only when he is visibly present as a contemporary host.
 - Every scene must contain a vertical 9:16 starting-frame prompt and a separate concise motion prompt.
 - Compose for 9:16 mobile viewing: clear focal subject, readable silhouettes, safe headroom, no critical
-  story information at the extreme top/bottom, and enough foreground/background depth for motion.
-- Describe shot size, composition, lighting, camera movement, environment, weather and emotional beat.
-- Vary shot sizes and motivated camera movement while maintaining character identity, geography and screen direction.
-- Maintain continuity: do not change a character's age, face, hair, clothing, distinctive props or location
-  details between scenes unless the story explicitly shows a change.
-- Avoid generated lettering, logos, subtitles, watermarks, split panels, and gibberish text inside images.
+  story information at the extreme top/bottom, and enough depth for motivated motion.
+- Describe shot size, composition, lighting, environment, camera movement and the specific historical/technical visual beat.
+- Maintain continuity in character identity, artifacts, environment, geography, light direction and screen direction unless the documented story explicitly changes them.
+- Avoid generated lettering, logos, subtitles, watermarks, split panels and gibberish text inside images.
 - Provide 3 distinct 16:9 YouTube thumbnail alternatives A/B/C with readable short title_text.
-- Do not promise factual accuracy for fictional elements; mark potentially sensitive material in content_notes.
-- End with an earned payoff; for educational explainers, the payoff should be a clear insight or practical takeaway rather than a forced plot twist.
+- For the historical documentary profile, content_notes must include source/claim caveats and any material uncertainty or attribution disagreement in the dossier.
 - narration_script must be the scene narration combined in order; it will be rebuilt from scenes before saving.
 - Use simple, direct strings and arrays. Do not add commentary or Markdown fences outside the JSON object.
 
@@ -166,7 +250,7 @@ JSON OUTPUT SHAPE — return one JSON object with these keys:
   "title": "string",
   "logline": "string",
   "topic": "string",
-  "target_audience": "teen and adult general audience",
+  "target_audience": "adult general audience",
   "synopsis": "string",
   "visual_style": "string",
   "narration_script": "string",
@@ -188,7 +272,7 @@ JSON OUTPUT SHAPE — return one JSON object with these keys:
 }
 Use the exact property names above. Return valid JSON only.
 """.strip()
-    expected_seconds = 42 if profile in {"pip_pattern_explainer", "educational_explainer", "pip_pattern"} else int(scene_count) * 8
+    expected_seconds = 42 if (is_pip_profile or is_history_profile) else int(scene_count) * 8
     return (prompt.replace("<<TOPIC>>", topic)
             .replace("<<SCENE_COUNT>>", str(scene_count))
             .replace("<<CHANNEL_BRIEF>>", channel_brief)
@@ -197,6 +281,8 @@ Use the exact property names above. Return valid JSON only.
             .replace("<<ARC_RULES>>", arc_rules)
             .replace("<<EXPECTED_SECONDS>>", str(expected_seconds))
             .replace("<<REFERENCE_STICK_FLOW>>", reference_contract)
+            .replace("<<SCENE_SPECIFIC_RULES>>", scene_specific_rules)
+            .replace("<<NARRATION_BUDGET_RULES>>", narration_budget_rules)
             .replace("<<TOPIC_INSTRUCTIONS>>", (topic_instructions or "").strip() or "None."))
 
 
@@ -272,6 +358,35 @@ def _episode_from_response(response: Any) -> EpisodePackage:
             flush=True,
         )
     return package
+
+
+def _validate_history_dossier(topic_instructions: str) -> None:
+    """Require a substantial, link-backed research dossier before historical planning."""
+    dossier = str(topic_instructions or "").strip()
+    urls = list(dict.fromkeys(re.findall(r"https?://[^\\s)\\]]+", dossier)))
+    if len(dossier) < 600:
+        raise ValueError(
+            "Historical documentary planning is blocked: the supplied research dossier is too short. "
+            "Provide a researched claim ledger and source notes before planning."
+        )
+    if len(urls) < 3:
+        raise ValueError(
+            "Historical documentary planning is blocked: the dossier must contain at least three distinct "
+            "source URLs. Include primary records or institutional/academic sources where available."
+        )
+    if not re.search(r"(?im)^#{1,4}\\s*(?:claim ledger|key claims|documented claims)", dossier):
+        raise ValueError(
+            "Historical documentary planning is blocked: the dossier needs a clearly headed Claim Ledger "
+            "or Documented Claims section."
+        )
+
+
+def _validate_history_documentary_narration(
+    package: EpisodePackage,
+    expected_scene_count: int | None = None,
+) -> None:
+    """Keep Pip's documentary narration inside the same proven duration budget."""
+    _validate_explainer_narration(package, expected_scene_count=expected_scene_count)
 
 
 def _narration_word_counts(package: EpisodePackage) -> list[int]:
@@ -401,6 +516,9 @@ def generate_episode(
         raise ValueError("Enter a usable topic or one-line premise (at least 8 characters).")
     if not 6 <= int(scene_count) <= 48:
         raise ValueError("scene_count must be between 6 and 48.")
+    profile = os.getenv("MYSTERY_PLANNER_PROFILE", "").strip().lower()
+    if profile in {"pip_history_documentary", "history_documentary"}:
+        _validate_history_dossier(topic_instructions)
     key = (api_key or os.getenv("GEMINI_API_KEY") or GEMINI_API_KEY).strip()
     if len(key) < 10:
         raise ValueError("GEMINI_API_KEY is missing. Save it in Colab Secrets or the local .env file.")
@@ -439,12 +557,20 @@ def generate_episode(
             )
             print(f"Gemini planner: response received from {model}; validating episode…", flush=True)
             candidate_package = _episode_from_response(response)
-            is_pip_explainer = os.getenv("MYSTERY_PLANNER_PROFILE", "").strip().lower() in {
+            active_profile = os.getenv("MYSTERY_PLANNER_PROFILE", "").strip().lower()
+            is_pip_explainer = active_profile in {
                 "pip_pattern_explainer", "educational_explainer", "pip_pattern"
             }
-            if is_pip_explainer:
+            is_history_documentary = active_profile in {
+                "pip_history_documentary", "history_documentary"
+            }
+            if is_pip_explainer or is_history_documentary:
+                validator = (
+                    _validate_history_documentary_narration
+                    if is_history_documentary else _validate_explainer_narration
+                )
                 try:
-                    _validate_explainer_narration(
+                    validator(
                         candidate_package, expected_scene_count=int(scene_count)
                     )
                 except ValueError as initial_validation_error:
@@ -474,7 +600,7 @@ def generate_episode(
                         )
                         repaired_package = _episode_from_response(repair_response)
                         try:
-                            _validate_explainer_narration(
+                            validator(
                                 repaired_package,
                                 expected_scene_count=int(scene_count),
                             )
