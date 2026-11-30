@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main, improve/narrative-shorts-production]
+    branches: [main, improve/narrative-shorts-production, feature/pip-history-documentary-mode]
   pull_request:
     branches: [main]
 jobs:

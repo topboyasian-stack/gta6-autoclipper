@@ -74,14 +74,19 @@ def _plan(topic: str, output_dir: Path, scene_count: int, force: bool, topic_ins
     episode_path = output_dir / "episode.json"
     if episode_path.is_file() and not force:
         saved = EpisodePackage.model_validate_json(episode_path.read_text(encoding="utf-8"))
-        if os.getenv("MYSTERY_PLANNER_PROFILE", "").strip().lower() in {
-            "pip_pattern_explainer", "educational_explainer", "pip_pattern"
+        active_profile = os.getenv("MYSTERY_PLANNER_PROFILE", "").strip().lower()
+        if active_profile in {
+            "pip_pattern_explainer", "educational_explainer", "pip_pattern",
+            "pip_history_documentary", "history_documentary",
         }:
             planner = _load_numbered_stage("01_planner.py", "mystery_planner_validation")
+            validator = (
+                planner._validate_history_documentary_narration
+                if active_profile in {"pip_history_documentary", "history_documentary"}
+                else planner._validate_explainer_narration
+            )
             try:
-                planner._validate_explainer_narration(
-                    saved, expected_scene_count=int(scene_count)
-                )
+                validator(saved, expected_scene_count=int(scene_count))
             except ValueError as exc:
                 raise ValueError(
                     "The saved Pip episode does not pass the current narration word-budget gate. "
