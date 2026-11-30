@@ -121,7 +121,7 @@ class PipWordBudgetTests(unittest.TestCase):
         self.assertIn("9–10 spoken words", prompt)
         self.assertIn("7–11 words", prompt)
         self.assertIn("110–116 words", prompt)
-        self.assertIn("Count the spoken words in every scene narration", prompt)
+        self.assertIn("Count each scene by whitespace-separated spoken words", prompt)
         self.assertIn("1=9, 2=10, 3=10, 4=10", prompt)
         self.assertIn("111 words total", prompt)
         self.assertIn("match its assigned count exactly", prompt)
