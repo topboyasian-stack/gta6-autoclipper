@@ -60,6 +60,30 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
             self.assertNotIn(package, requirements)
 
 
+    def test_timing_recovery_uses_plan_then_prepare_cli_stages(self) -> None:
+        notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+        source = "\\n".join(
+            "".join(cell.get("source", []))
+            if isinstance(cell.get("source", []), list)
+            else cell.get("source", "")
+            for cell in notebook.get("cells", [])
+        )
+        plan_start = source.index("retry_plan_cmd = [")
+        plan_end = source.index("retry_prepare_cmd = list(prep_cmd)", plan_start)
+        plan_retry = source[plan_start:plan_end]
+        prepare_end = source.index("timing_metrics = read_prepared_narration_metrics()", plan_end)
+        prepare_retry = source[plan_end:prepare_end]
+
+        self.assertIn('"--stage", "plan"', plan_retry)
+        self.assertIn('"--topic", CLEAN_TOPIC', plan_retry)
+        self.assertIn('"--topic-instructions", retry_instructions', plan_retry)
+        self.assertIn('"--force-plan"', plan_retry)
+        self.assertNotIn('prep_cmd.index("--topic")', source)
+        self.assertNotIn('retry_cmd.index("--topic")', source)
+        self.assertIn('retry_prepare_cmd.append("--force-audio")', prepare_retry)
+        self.assertIn('"--stage", "prepare"', source[source.index("prep_cmd = ["):source.index("if force_audio:", source.index("prep_cmd = ["))])
+        self.assertIn("The previous narration files remain preserved.", plan_retry)
+
     def test_topic_audio_caption_fixes_are_present(self) -> None:
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
         source = "\n".join(
