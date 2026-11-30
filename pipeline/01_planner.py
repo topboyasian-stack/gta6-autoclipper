@@ -262,9 +262,20 @@ def _episode_from_response(response: Any) -> EpisodePackage:
     return package
 
 
-def _validate_explainer_narration(package: EpisodePackage) -> None:
-    """Validate Pip's host voice using this planner module's own imported regex namespace."""
-    narration_text = " ".join(scene.narration.strip() for scene in package.scenes)
+def _validate_explainer_narration(
+    package: EpisodePackage,
+    expected_scene_count: int | None = None,
+) -> None:
+    """Enforce Pip's narrator voice and Shorts word budget before generating audio."""
+    scenes = list(package.scenes)
+    if expected_scene_count is not None and len(scenes) != int(expected_scene_count):
+        raise ValueError(
+            f"Pip explainer requires exactly {int(expected_scene_count)} scenes; "
+            f"the model returned {len(scenes)}."
+        )
+
+    narrations = [scene.narration.strip() for scene in scenes]
+    narration_text = " ".join(narrations)
     present = set(re.findall(r"\b(i|we|you)\b", narration_text.lower()))
     required = {"i", "we", "you"}
     missing = sorted(required - present)
@@ -272,6 +283,24 @@ def _validate_explainer_narration(package: EpisodePackage) -> None:
         raise ValueError(
             "Pip narration must use first-person host language with I, we, and you; "
             f"missing: {', '.join(missing)}."
+        )
+
+    scene_word_counts = [len(line.split()) for line in narrations]
+    total_words = sum(scene_word_counts)
+    if not 105 <= total_words <= 120:
+        raise ValueError(
+            "Pip explainer narration must contain 105-120 spoken words before TTS; "
+            f"received {total_words} words."
+        )
+    invalid_scenes = [
+        f"{index}:{count}"
+        for index, count in enumerate(scene_word_counts, start=1)
+        if not 6 <= count <= 13
+    ]
+    if invalid_scenes:
+        raise ValueError(
+            "Pip explainer scenes must each contain 6-13 spoken words; "
+            "invalid scene:word counts " + ", ".join(invalid_scenes) + "."
         )
 
 
@@ -321,7 +350,7 @@ def generate_episode(
             if os.getenv("MYSTERY_PLANNER_PROFILE", "").strip().lower() in {
                 "pip_pattern_explainer", "educational_explainer", "pip_pattern"
             }:
-                _validate_explainer_narration(candidate_package)
+                _validate_explainer_narration(candidate_package, expected_scene_count=int(scene_count))
             package = candidate_package
             used_model = model
             print(f"Gemini planner: validated {len(package.scenes)} scenes.", flush=True)
