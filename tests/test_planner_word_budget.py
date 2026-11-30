@@ -122,7 +122,32 @@ class PipWordBudgetTests(unittest.TestCase):
         self.assertIn("7–11 words", prompt)
         self.assertIn("110–116 words", prompt)
         self.assertIn("Count the spoken words in every scene narration", prompt)
+        self.assertIn("1=9, 2=10, 3=10, 4=10", prompt)
+        self.assertIn("111 words total", prompt)
+        self.assertIn("match its assigned count exactly", prompt)
         self.assertIn("do not exceed 120 words", prompt.lower())
+
+    def test_repair_prompt_supplies_exact_target_and_per_scene_deltas(self) -> None:
+        from pipeline.models import EpisodePackage
+
+        package = EpisodePackage.model_validate(self.make_payload(
+            [6, 8, 9, 9, 9, 9, 8, 9, 8, 9, 9, 9]
+        ))
+        try:
+            planner._validate_explainer_narration(package, expected_scene_count=12)
+        except ValueError as validation_error:
+            prompt = planner._build_explainer_repair_prompt(
+                "base prompt", package, validation_error, repair_attempt=1
+            )
+        else:
+            self.fail("The deliberately under-budget narration should fail validation.")
+
+        self.assertIn("Measured current total: 102 spoken words.", prompt)
+        self.assertIn("scene 1: exactly 9 words (current 6, +3 needed)", prompt)
+        self.assertIn("scene 2: exactly 10 words (current 8, +2 needed)", prompt)
+        self.assertIn("scene 12: exactly 9 words (current 9, +0 needed)", prompt)
+        self.assertIn("9,10,10,10,9,9,9,9,9,9,9,9", prompt)
+        self.assertIn("Never return a 102-word draft.", prompt)
 
     def test_validator_reports_total_and_each_scene_count(self) -> None:
         from pipeline.models import EpisodePackage
@@ -182,7 +207,7 @@ class PipWordBudgetTests(unittest.TestCase):
         self.assertIn("Measured current total: 202", repair_prompt)
         self.assertIn("scene 1: 17", repair_prompt)
         self.assertIn("scene 12: 16", repair_prompt)
-        self.assertEqual(result["narration_word_count"], 112)
+        self.assertEqual(result["narration_word_count"], 111)
         self.assertEqual(result["planner_model"], "same-model")
 
     def test_two_same_model_repairs_complete_before_fallback(self) -> None:
