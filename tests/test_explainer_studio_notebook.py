@@ -164,11 +164,11 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         override = runner_source.index("# Episode 04's approved visuals are already in Flow.")
         saved_validation = runner_source.index("saved_scene_words = [")
         self.assertLess(override, saved_validation)
-        self.assertIn('narration_revision_path.write_text(', source)
-        self.assertIn('applied_narration_revision != EP04_NARRATION_REVISION', source)
-        self.assertIn("Original episode plan backed up to", source)
-        self.assertIn("Only narration text changed; Flow prompts and scene assets were preserved.", source)
-        self.assertIn("AUDIO_PROFILE_VERSION = \"andrew-steady-pace-voice-lock-v3\"", source)
+        self.assertIn('narration_revision_path.write_text(', runner_source)
+        self.assertIn('applied_narration_revision != EP04_NARRATION_REVISION', runner_source)
+        self.assertIn("Original episode plan backed up to", runner_source)
+        self.assertIn("Only narration text changed; Flow prompts and scene assets were preserved.", runner_source)
+        self.assertIn("AUDIO_PROFILE_VERSION = \"andrew-steady-pace-voice-lock-v3\"", runner_source)
 
     def test_interrupted_tts_manifest_rate_is_reused_without_profile_sidecar(self) -> None:
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
