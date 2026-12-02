@@ -144,7 +144,7 @@ class AudioPipelineTests(unittest.TestCase):
                 patch.object(self.audio, "_synthesize", side_effect=fake_synthesize),
                 patch.object(self.audio, "_run_async_safely", side_effect=lambda coro: asyncio.run(coro)),
                 patch.object(self.audio, "_run", side_effect=fake_run),
-                patch.object(self.audio, "_duration", return_value=1.25),
+                patch.object(self.audio, "_duration", return_value=1.60),
                 patch.object(self.audio, "_has_audio_stream", side_effect=has_audio_stream),
             ):
                 with self.assertRaisesRegex(RuntimeError, "simulated interruption"):
