@@ -121,7 +121,7 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
             for cell in notebook.get("cells", [])
         )
         self.assertIn("Recovered Andrew's last measured TTS rate", source)
-        self.assertIn('interrupted_manifest.get("audio_pipeline_version") == 4', source)
+        self.assertIn('interrupted_manifest.get("audio_pipeline_version") in {4, 5}', source)
         self.assertIn(
             "reusable_preparation_ready = reusable_audio_ready and reusable_captions_ready and reusable_manifest_ready",
             source,
@@ -164,7 +164,7 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertIn("timing_retry_backup =", recovery)
         self.assertIn('shutil.copytree(str(media_dir), str(backup_dir), dirs_exist_ok=True)', recovery)
         self.assertIn("The approved script will be kept", recovery)
-        self.assertIn('saved_manifest.get("audio_pipeline_version") != 4', source)
+        self.assertIn('saved_manifest.get("audio_pipeline_version") != 5', source)
         self.assertIn('saved_manifest.get("tts_rate") != NARRATION_TTS_RATE', source)
 
     def test_topic_audio_caption_fixes_are_present(self) -> None:
