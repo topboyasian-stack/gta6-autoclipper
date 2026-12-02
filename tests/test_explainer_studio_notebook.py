@@ -137,7 +137,7 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertNotIn("narration_revision", episode)
         self.assertEqual(
             episode.get("narration_script"),
-            "\\n".join(scene["narration"] for scene in episode.get("scenes", [])),
+            " ".join(scene["narration"] for scene in episode.get("scenes", [])),
         )
         scenes = episode.get("scenes") or []
         self.assertEqual(len(scenes), 12)
@@ -155,14 +155,14 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
 
     def test_episode04_resume_override_runs_before_saved_plan_validation(self) -> None:
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-        source = "\\n".join(
-            "".join(cell.get("source", []))
-            if isinstance(cell.get("source", []), list)
-            else cell.get("source", "")
-            for cell in notebook.get("cells", [])
+        runner = next(
+            cell for cell in notebook["cells"]
+            if cell.get("cell_type") == "code" and cell.get("id") == "explainer-studio-runner"
         )
-        override = source.index("# Episode 04's approved visuals are already in Flow.")
-        saved_validation = source.index("if plan_path.is_file():")
+        runner_source = runner.get("source", "")
+        runner_source = "".join(runner_source) if isinstance(runner_source, list) else runner_source
+        override = runner_source.index("# Episode 04's approved visuals are already in Flow.")
+        saved_validation = runner_source.index("if plan_path.is_file():")
         self.assertLess(override, saved_validation)
         self.assertIn('narration_revision_path.write_text(', source)
         self.assertIn('applied_narration_revision != EP04_NARRATION_REVISION', source)
