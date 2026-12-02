@@ -393,7 +393,7 @@ def _build_explainer_repair_prompt(
         + "visual_style, and content_notes exactly.\n"
         + "Each narration line must match its scene's existing visual action and the same story moment. "
         + "Maintain one continuous spoken passage. Include I, we, and you naturally across the complete narration.\n"
-        + f"For 12 scenes, use exactly [{exact_counts}] words in scene order (111 words total). "
+        + f"For 12 scenes, use exactly [{exact_counts}] words in scene order ({target_total} words total). "
         + "Count each line by whitespace-separated words. Punctuation does not add words. "
         + "A hyphenated term counts as one word. Do not approximate, do not repeat the rejected version, "
         + "and do not add filler. Recount all 12 lines and their sum before returning.\n"
