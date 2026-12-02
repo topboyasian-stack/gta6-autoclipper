@@ -239,7 +239,7 @@ class AudioPipelineTests(unittest.TestCase):
                 [item["scene_number"] for item in final_manifest["scenes"]],
                 [1, 2],
             )
-            self.assertEqual(final_manifest["audio_pipeline_version"], 4)
+            self.assertEqual(final_manifest["audio_pipeline_version"], 5)
             self.assertEqual(final_manifest["tts_rate"], self.audio.TTS_RATE)
             self.assertTrue(all(item["tts_rate"] == self.audio.TTS_RATE for item in final_manifest["scenes"]))
 
