@@ -134,7 +134,11 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
     def test_episode04_story_plan_has_twelve_complete_seven_word_beats(self) -> None:
         episode_path = ROOT / "episode_plans" / "EP04_shipping_container.json"
         episode = json.loads(episode_path.read_text(encoding="utf-8"))
-        self.assertEqual(episode.get("narration_revision"), "scene_aligned_story_84w_v1")
+        self.assertNotIn("narration_revision", episode)
+        self.assertEqual(
+            episode.get("narration_script"),
+            "\\n".join(scene["narration"] for scene in episode.get("scenes", [])),
+        )
         scenes = episode.get("scenes") or []
         self.assertEqual(len(scenes), 12)
         self.assertEqual(
@@ -160,7 +164,8 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         override = source.index("# Episode 04's approved visuals are already in Flow.")
         saved_validation = source.index("if plan_path.is_file():")
         self.assertLess(override, saved_validation)
-        self.assertIn('saved_episode["narration_revision"] = EP04_NARRATION_REVISION', source)
+        self.assertIn('narration_revision_path.write_text(', source)
+        self.assertIn('applied_narration_revision != EP04_NARRATION_REVISION', source)
         self.assertIn("Original episode plan backed up to", source)
         self.assertIn("Only narration text changed; Flow prompts and scene assets were preserved.", source)
         self.assertIn("AUDIO_PROFILE_VERSION = \"andrew-steady-pace-voice-lock-v3\"", source)
