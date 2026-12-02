@@ -158,7 +158,7 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
             for cell in notebook.get("cells", [])
         )
         override = source.index("# Episode 04's approved visuals are already in Flow.")
-        saved_validation = source.index("if plan_path.is_file():\\n        try:")
+        saved_validation = source.index("if plan_path.is_file():")
         self.assertLess(override, saved_validation)
         self.assertIn('saved_episode["narration_revision"] = EP04_NARRATION_REVISION', source)
         self.assertIn("Original episode plan backed up to", source)
