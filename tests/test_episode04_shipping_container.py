@@ -67,6 +67,8 @@ class Episode04ShippingContainerTests(unittest.TestCase):
         )
         self.assertIn('ROOT / "episode_plans" / "EP04_shipping_container.json"', source)
         self.assertIn("Gemini topic/script planning is skipped.", source)
+        self.assertIn("topics_are_similar(ACTIVE_TOPIC, EXPECTED_EP04_TOPIC)", source)
+        self.assertNotIn("normalize_topic(ACTIVE_TOPIC) == normalize_topic(EXPECTED_EP04_TOPIC)", source)
         self.assertIn('CODE_BRANCH = "improve/narrative-shorts-production"', source)
 
         runner = next(
