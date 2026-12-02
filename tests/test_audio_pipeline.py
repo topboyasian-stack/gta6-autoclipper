@@ -28,7 +28,7 @@ class AudioPipelineTests(unittest.TestCase):
     def test_scene_duration_guard_rejects_implausibly_fast_partial_audio(self):
         self.assertAlmostEqual(
             self.audio._minimum_scene_audio_seconds("one two three four five six seven eight nine"),
-            2.198,
+            9 * 60.0 / self.audio.MAX_PLAUSIBLE_SCENE_WPM - 0.15,
         )
         with patch.object(self.audio, "_duration", return_value=1.79):
             self.assertFalse(
