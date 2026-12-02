@@ -92,8 +92,20 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertTrue(namespace["narration_scene_audio_passes"](2.03))
         self.assertFalse(namespace["narration_scene_audio_passes"](0.25))
         self.assertFalse(namespace["narration_scene_audio_passes"](11.0))
+        # These are the actual short Episode 04 takes seen in the run log.
+        self.assertFalse(namespace["narration_scene_audio_passes"](1.79, 9))
+        self.assertFalse(namespace["narration_scene_audio_passes"](2.12, 8))
+        self.assertTrue(namespace["narration_scene_audio_passes"](2.90, 9))
         self.assertIn("apad=whole_dur={td:.3f}", runner_source)
         self.assertIn("silence is padded until that scene", runner_source)
+        self.assertIn(
+            "narration_scene_audio_passes(\n                        probe_media_duration(wav_path), len(narration.split())",
+            runner_source,
+        )
+        self.assertIn("tpad=stop_mode=clone:stop_duration", runner_source)
+        clean_start = runner_source.index("def clean_narration_for_sync(")
+        clean_end = runner_source.index("\ndef detect_video_encoder", clean_start)
+        self.assertNotIn("silenceremove", runner_source[clean_start:clean_end])
 
     def test_interrupted_tts_manifest_rate_is_reused_without_profile_sidecar(self) -> None:
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
