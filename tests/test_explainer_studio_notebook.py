@@ -163,6 +163,7 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertIn('saved_episode["narration_revision"] = EP04_NARRATION_REVISION', source)
         self.assertIn("Original episode plan backed up to", source)
         self.assertIn("Only narration text changed; Flow prompts and scene assets were preserved.", source)
+        self.assertIn("AUDIO_PROFILE_VERSION = \"andrew-steady-pace-voice-lock-v3\"", source)
 
     def test_interrupted_tts_manifest_rate_is_reused_without_profile_sidecar(self) -> None:
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
