@@ -49,6 +49,46 @@ class AudioPipelineTests(unittest.TestCase):
                 )
             )
 
+    def test_same_rate_scene_pace_failure_is_not_retried_three_times(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            (output / "episode.json").write_text(
+                json.dumps({
+                    "scenes": [{
+                        "scene_number": 1,
+                        "narration": "I want you to notice this box before ships.",
+                    }]
+                }),
+                encoding="utf-8",
+            )
+            synth_calls = []
+
+            async def fake_synthesize(text, target_mp3, voice):
+                synth_calls.append((text, voice))
+                target_mp3.write_bytes(b"valid-mp3-data" * 40)
+
+            def fake_run(command):
+                Path(command[-1]).write_bytes(b"valid-wav-data" * 40)
+
+            with (
+                patch.object(self.audio, "_synthesize", side_effect=fake_synthesize),
+                patch.object(self.audio, "_run_async_safely", side_effect=lambda coro: asyncio.run(coro)),
+                patch.object(self.audio, "_run", side_effect=fake_run),
+                patch.object(self.audio, "_duration", return_value=1.89),
+                patch.object(self.audio, "_has_audio_stream", side_effect=lambda path: path.is_file() and path.stat().st_size > 256),
+                patch.object(self.audio.shutil, "which", return_value="/usr/bin/ffmpeg"),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "repeated same-rate TTS request was not made"):
+                    self.audio.generate_audio_and_subtitles(
+                        output,
+                        voice="en-US-AndrewMultilingualNeural",
+                        make_subtitles=False,
+                    )
+
+            self.assertEqual(len(synth_calls), 1)
+            self.assertFalse((output / "audio" / "scene_001.mp3").exists())
+            self.assertFalse((output / "audio" / "scene_001.wav").exists())
+
     def test_v4_cached_mp3_is_reprocessed_with_safe_filter_without_tts(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory)
