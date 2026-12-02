@@ -162,7 +162,7 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         runner_source = runner.get("source", "")
         runner_source = "".join(runner_source) if isinstance(runner_source, list) else runner_source
         override = runner_source.index("# Episode 04's approved visuals are already in Flow.")
-        saved_validation = runner_source.index("saved_scene_words = [")
+        saved_validation = runner_source.index('prev_ep = json.loads(plan_path.read_text(encoding="utf-8"))')
         self.assertLess(override, saved_validation)
         self.assertIn('narration_revision_path.write_text(', runner_source)
         self.assertIn('applied_narration_revision != EP04_NARRATION_REVISION', runner_source)
