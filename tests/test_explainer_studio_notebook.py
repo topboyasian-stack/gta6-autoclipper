@@ -121,6 +121,26 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertFalse(fit_namespace["scene_narration_fits_visual"](3.85, 0.08, 4.0))
         self.assertFalse(fit_namespace["scene_narration_fits_visual"](4.0, 0.08, 4.0))
         self.assertIn("target_dur = round(clip_dur, 3)", runner_source)
+        self.assertIn("MIN_NARRATION_SECONDS = 35.0 if int(EPISODE_NUM) == 4", runner_source)
+        self.assertIn('MIN_NARRATION_SECONDS <= metrics["timeline_seconds"]', runner_source)
+        self.assertIn('MIN_EPISODE_SECONDS <= metrics["flow_aligned_timeline_seconds"]', runner_source)
+        self.assertIn("flow_clip_duration_for_scene(", runner_source)
+        flow_helper = next(
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef) and node.name == "flow_clip_duration_for_scene"
+        )
+        flow_namespace = {
+            "int": int,
+            "str": str,
+            "math": __import__("math"),
+            "EPISODE_NUM": 4,
+            "ACTIVE_TOPIC": "How the shipping container quietly rewired ports, ships, trucks and cities.",
+            "FLOW_MIN_CLIP_SECONDS": 3,
+            "FLOW_MAX_CLIP_SECONDS": 10,
+        }
+        exec(compile(ast.Module(body=[flow_helper], type_ignores=[]), str(NOTEBOOK), "exec"), flow_namespace)
+        self.assertEqual(flow_namespace["flow_clip_duration_for_scene"](1, 7, 2.97, 0.08), 4)
+        self.assertEqual(flow_namespace["flow_clip_duration_for_scene"](2, 8, 2.97, 0.08), 3)
         self.assertIn("preflight_overruns", runner_source)
         self.assertIn("No video was assembled, no spoken words were cut", runner_source)
         self.assertNotIn(
