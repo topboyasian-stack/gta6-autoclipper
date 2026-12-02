@@ -302,7 +302,7 @@ def _validate_explainer_narration(
     present = set(re.findall(r"\b(i|we|you)\b", narration_text.lower()))
     missing = sorted({"i", "we", "you"} - present)
 
-    normalized_topic = re.sub(r"[^a-z0-9]+", " ", package.topic.lower()).strip()
+    normalized_topic = re.sub(r"[^a-z0-9]+", " ", str(getattr(package, "topic", "") or "").lower()).strip()
     is_ep04_scene_aligned_story = (
         normalized_topic == "everyday inventions how the shipping container quietly rewired ports ships trucks and cities"
         and total_words == 84
@@ -313,8 +313,8 @@ def _validate_explainer_narration(
     issues = []
     if not (105 <= total_words <= 120 or is_ep04_scene_aligned_story):
         issues.append(
-            f"total is {total_words} words; the normal safety gate is 105–120 "
-            "or the curated Episode 04 story contract is exactly 84"
+            f"total is {total_words} words; the absolute safety gate is 105–120, "
+            "except the curated Episode 04 story contract is exactly 84"
         )
     # The 84-word/7-per-scene exception applies only to the checked-in Episode 04 story.
     # All other Pip episodes retain the 105–120 and 7–11 word safety contract.
