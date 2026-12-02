@@ -371,33 +371,25 @@ def generate_audio_and_subtitles(
 
         if needs_tts:
             # A successful TTS response can still be abnormally short.
-            # Validate the rendered WAV against the line's word count before accepting it.
+            # Validate once. A same-text/same-voice/same-rate replay is not a pacing
+            # correction; transient transport failures are already retried in _synthesize.
             minimum_seconds = _minimum_scene_audio_seconds(narration_text)
-            for validation_attempt in range(1, 4):
-                _run_async_safely(_synthesize(narration_text, mp3_path, selected_voice))
-                if not mp3_path.is_file() or mp3_path.stat().st_size <= 256 or not _has_audio_stream(mp3_path):
-                    raise RuntimeError(f"Edge TTS did not produce valid narration for {scene_id}.")
+            _run_async_safely(_synthesize(narration_text, mp3_path, selected_voice))
+            if not mp3_path.is_file() or mp3_path.stat().st_size <= 256 or not _has_audio_stream(mp3_path):
+                raise RuntimeError(f"Edge TTS did not produce valid narration for {scene_id}.")
 
-                duration = rebuild_wav_from_mp3()
-                if duration + 0.01 >= minimum_seconds:
-                    break
-
+            duration = rebuild_wav_from_mp3()
+            if duration + 0.01 < minimum_seconds:
+                measured_wpm = len(narration_text.split()) * 60.0 / max(duration, 0.01)
                 mp3_path.unlink(missing_ok=True)
                 wav_path.unlink(missing_ok=True)
-                if validation_attempt >= 3:
-                    measured_wpm = len(narration_text.split()) * 60.0 / max(duration, 0.01)
-                    raise RuntimeError(
-                        f"Scene {scene_id} narration is faster than the configured scene pace guard: "
-                        f"{len(narration_text.split())} words measured {duration:.2f}s "
-                        f"({measured_wpm:.0f} WPM); minimum accepted duration is "
-                        f"{minimum_seconds:.2f}s at {MAX_PLAUSIBLE_SCENE_WPM:.0f} WPM. "
-                        "The audio was not accepted or assembled; duration alone does not establish whether speech was clipped."
-                    )
-                print(
-                    f"Scene {scene_id} audio is too short ({duration:.2f}s for "
-                    f"{len(narration_text.split())} words); retrying the same narrator "
-                    f"({validation_attempt + 1}/3).",
-                    flush=True,
+                raise RuntimeError(
+                    f"Scene {scene_id} narration is faster than the configured scene pace guard: "
+                    f"{len(narration_text.split())} words measured {duration:.2f}s "
+                    f"({measured_wpm:.0f} WPM); minimum accepted duration is "
+                    f"{minimum_seconds:.2f}s at {MAX_PLAUSIBLE_SCENE_WPM:.0f} WPM. "
+                    "The audio was not accepted or assembled; duration alone does not establish whether speech was clipped. "
+                    "A repeated same-rate TTS request was not made because it cannot intentionally change the speaking pace."
                 )
             regenerated_audio_scenes.append(scene_id)
         elif cache_is_current:
