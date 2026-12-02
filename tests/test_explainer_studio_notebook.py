@@ -153,7 +153,12 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
             if isinstance(node, ast.FunctionDef) and node.name in names
         ]
         self.assertEqual({node.name for node in helpers}, names)
-        namespace = {"re": __import__("re"), "math": __import__("math")}
+        namespace = {
+            "re": __import__("re"),
+            "math": __import__("math"),
+            "MIN_RECOVERY_TTS_RATE_PERCENT": -25,
+            "MAX_RECOVERY_TTS_RATE_PERCENT": 15,
+        }
         exec(compile(ast.Module(body=helpers, type_ignores=[]), str(NOTEBOOK), "exec"), namespace)
 
         self.assertTrue(namespace["is_supported_narration_tts_rate"]("-16%"))
