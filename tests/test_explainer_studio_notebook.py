@@ -87,6 +87,9 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
             "math": __import__("math"),
             "FLOW_MAX_CLIP_SECONDS": 10,
             "MAX_SCENE_ALIGNMENT_DRIFT_SECONDS": 0.75,
+            "MAX_PLAUSIBLE_NARRATION_WPM": 200.0,
+            "MIN_NARRATION_AUDIO_FLOOR_SECONDS": 0.75,
+            "NARRATION_AUDIO_DURATION_TOLERANCE_SECONDS": 0.15,
         }
         exec(compile(ast.Module(body=[helper], type_ignores=[]), str(NOTEBOOK), "exec"), namespace)
         self.assertTrue(namespace["narration_scene_audio_passes"](2.03))
