@@ -14,7 +14,7 @@ NOTEBOOK_PATH = ROOT / "Explainer_Shorts_Studio_6.ipynb"
 EXPECTED_TOPIC = (
     "Everyday Inventions: How the shipping container quietly rewired ports, ships, trucks, and cities."
 )
-EXPECTED_COUNTS = [7] * 12
+EXPECTED_COUNTS = [8] * 12
 
 
 class Episode04ShippingContainerTests(unittest.TestCase):
@@ -27,10 +27,10 @@ class Episode04ShippingContainerTests(unittest.TestCase):
         self.assertEqual(len(self.plan.scenes), 12)
         self.assertEqual(self.plan.title, "The Box That Rewired Global Shipping")
 
-    def test_script_is_exactly_84_words_with_seven_word_scene_beats(self) -> None:
+    def test_script_is_exactly_96_words_with_eight_word_scene_beats(self) -> None:
         counts = [len(scene.narration.strip().split()) for scene in self.plan.scenes]
         self.assertEqual(counts, EXPECTED_COUNTS)
-        self.assertEqual(sum(counts), 84)
+        self.assertEqual(sum(counts), 96)
         self.assertEqual(
             self.plan.narration_script,
             " ".join(scene.narration.strip() for scene in self.plan.scenes),
