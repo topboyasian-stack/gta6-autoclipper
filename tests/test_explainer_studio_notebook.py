@@ -52,7 +52,7 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertIn("No audio or caption files have been moved or overwritten.", source)
         self.assertIn("the plan needs regeneration; existing media will remain untouched until planning prerequisites pass.", source)
 
-    def test_repository_root_is_added_to_notebook_import_path_before_curated_plan_import(self) -> None:
+    def test_curated_episode_four_plan_does_not_require_pipeline_import(self) -> None:
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
         source = "\n".join(
             "".join(cell.get("source", []))
@@ -60,12 +60,9 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
             else cell.get("source", "")
             for cell in notebook.get("cells", [])
         )
-        bootstrap = source.index("sys.path.insert(0, repo_import_root)")
-        model_import = source.index("from pipeline.models import EpisodePackage")
-        self.assertLess(bootstrap, model_import)
-        self.assertIn('repo_import_root = str(ROOT.resolve())', source)
-        self.assertIn('if not (ROOT / "pipeline" / "models.py").is_file():', source)
-        self.assertIn("importlib.invalidate_caches()", source)
+        self.assertIn("curated_plan = json.loads(", source)
+        self.assertIn("PREBUILT_EP04_PLAN_PATH.read_text(encoding=", source)
+        self.assertNotIn("from pipeline.models import EpisodePackage", source)
 
     def test_colab_requirements_exclude_conflicting_backend_pins(self) -> None:
         requirements = (ROOT / "requirements-colab.txt").read_text(encoding="utf-8").lower()
