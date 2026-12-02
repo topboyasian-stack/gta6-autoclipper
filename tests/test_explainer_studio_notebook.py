@@ -135,6 +135,40 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
             self.assertNotIn(package, requirements)
 
 
+    def test_narration_timing_recovery_adjusts_rate_in_the_correct_direction(self):
+        notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+        runner = next(
+            cell for cell in notebook["cells"]
+            if cell.get("cell_type") == "code" and cell.get("id") == "explainer-studio-runner"
+        )
+        runner_source = runner.get("source", "")
+        runner_source = "".join(runner_source) if isinstance(runner_source, list) else runner_source
+        tree = ast.parse(runner_source, filename=f"{NOTEBOOK}:explainer-studio-runner")
+        names = {
+            "is_supported_narration_tts_rate",
+            "suggest_narration_tts_rate",
+        }
+        helpers = [
+            node for node in tree.body
+            if isinstance(node, ast.FunctionDef) and node.name in names
+        ]
+        self.assertEqual({node.name for node in helpers}, names)
+        namespace = {"re": __import__("re"), "math": __import__("math")}
+        exec(compile(ast.Module(body=helpers, type_ignores=[]), str(NOTEBOOK), "exec"), namespace)
+
+        self.assertTrue(namespace["is_supported_narration_tts_rate"]("-16%"))
+        self.assertTrue(namespace["is_supported_narration_tts_rate"]("+4%"))
+        self.assertFalse(namespace["is_supported_narration_tts_rate"]("+30%"))
+        # Episode 04 measured 120.7 WPM at -16%; it must recover faster, not repeat -16%.
+        self.assertEqual(
+            namespace["suggest_narration_tts_rate"]("-16%", 120.7, 150.0),
+            "+4%",
+        )
+        self.assertLess(
+            int(namespace["suggest_narration_tts_rate"]("-14%", 190.0, 150.0).rstrip("%")),
+            -14,
+        )
+
     def test_timing_recovery_is_audio_only_and_never_replans(self):
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
         source = "\n".join(
@@ -153,7 +187,9 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         recovery = source[recovery_start:recovery_end]
 
         self.assertIn('NARRATION_TTS_RATE = "-14%"', source)
-        self.assertIn('NARRATION_TTS_RATE = "-16%"', recovery)
+        self.assertIn("suggest_narration_tts_rate(", recovery)
+        self.assertIn("target_wpm =", recovery)
+        self.assertNotIn('NARRATION_TTS_RATE = "-16%"', recovery)
         self.assertIn('"MYSTERY_TTS_RATE": NARRATION_TTS_RATE', source)
         self.assertIn('env["MYSTERY_TTS_RATE"] = NARRATION_TTS_RATE', recovery)
         self.assertIn('"--stage", "audio"', recovery)
