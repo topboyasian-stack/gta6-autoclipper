@@ -107,10 +107,62 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
             "narration_scene_audio_passes(\n                        probe_media_duration(wav_path), len(narration.split())",
             runner_source,
         )
-        self.assertIn("tpad=stop_mode=clone:stop_duration", runner_source)
+        self.assertIn("tpad=stop_mode=clone:stop_duration", runner_source)  # final mux only; tiny container drift
+        fit_helper = next(
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef) and node.name == "scene_narration_fits_visual"
+        )
+        fit_namespace = {
+            "math": __import__("math"),
+            "SCENE_END_BUFFER_SECONDS": 0.12,
+        }
+        exec(compile(ast.Module(body=[fit_helper], type_ignores=[]), str(NOTEBOOK), "exec"), fit_namespace)
+        self.assertTrue(fit_namespace["scene_narration_fits_visual"](3.48, 0.08, 4.0))
+        self.assertFalse(fit_namespace["scene_narration_fits_visual"](3.85, 0.08, 4.0))
+        self.assertFalse(fit_namespace["scene_narration_fits_visual"](4.0, 0.08, 4.0))
+        self.assertIn("target_dur = round(clip_dur, 3)", runner_source)
+        self.assertIn("preflight_overruns", runner_source)
+        self.assertIn("No video was assembled, no spoken words were cut", runner_source)
+        self.assertNotIn(
+            'vf_vid.append(f"tpad=stop_mode=clone:stop_duration={visual_padding:.3f}")',
+            runner_source,
+        )
         clean_start = runner_source.index("def clean_narration_for_sync(")
         clean_end = runner_source.index("\ndef detect_video_encoder", clean_start)
         self.assertNotIn('"silenceremove', runner_source[clean_start:clean_end])
+
+    def test_episode04_story_plan_has_twelve_complete_seven_word_beats(self) -> None:
+        episode_path = ROOT / "episode_plans" / "EP04_shipping_container.json"
+        episode = json.loads(episode_path.read_text(encoding="utf-8"))
+        self.assertEqual(episode.get("narration_revision"), "scene_aligned_story_84w_v1")
+        scenes = episode.get("scenes") or []
+        self.assertEqual(len(scenes), 12)
+        self.assertEqual(
+            [len(str(scene.get("narration") or "").split()) for scene in scenes],
+            [7] * 12,
+        )
+        # Rewriting speech must not remove the scene-matched Flow prompts.
+        self.assertTrue(all(scene.get("start_frame_prompt") for scene in scenes))
+        self.assertTrue(all(scene.get("motion_prompt") for scene in scenes))
+        script = " ".join(scene["narration"] for scene in scenes).lower()
+        self.assertIn("i ", script)
+        self.assertIn(" we ", f" {script} ")
+        self.assertIn(" you ", f" {script} ")
+
+    def test_episode04_resume_override_runs_before_saved_plan_validation(self) -> None:
+        notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+        source = "\\n".join(
+            "".join(cell.get("source", []))
+            if isinstance(cell.get("source", []), list)
+            else cell.get("source", "")
+            for cell in notebook.get("cells", [])
+        )
+        override = source.index("# Episode 04's approved visuals are already in Flow.")
+        saved_validation = source.index("if plan_path.is_file():\\n        try:")
+        self.assertLess(override, saved_validation)
+        self.assertIn('saved_episode["narration_revision"] = EP04_NARRATION_REVISION', source)
+        self.assertIn("Original episode plan backed up to", source)
+        self.assertIn("Only narration text changed; Flow prompts and scene assets were preserved.", source)
 
     def test_interrupted_tts_manifest_rate_is_reused_without_profile_sidecar(self) -> None:
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
