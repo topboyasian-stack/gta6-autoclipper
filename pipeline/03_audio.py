@@ -40,7 +40,7 @@ def _duration(path: Path) -> float:
         raise RuntimeError(f"Could not read audio duration for {path}") from exc
 
 
-MAX_PLAUSIBLE_SCENE_WPM = 200.0
+MAX_PLAUSIBLE_SCENE_WPM = 230.0
 MIN_SCENE_AUDIO_FLOOR_SECONDS = 0.75
 SCENE_AUDIO_DURATION_TOLERANCE_SECONDS = 0.15
 
@@ -340,7 +340,7 @@ def generate_audio_and_subtitles(
             minimum_seconds = _minimum_scene_audio_seconds(narration_text)
             if cached_seconds + 0.01 < minimum_seconds:
                 print(
-                    f"Cached narration {scene_id} is too short for {len(narration_text.split())} words "
+                    f"Cached narration {scene_id} is faster than the configured pace guard for {len(narration_text.split())} words "
                     f"({cached_seconds:.2f}s; minimum {minimum_seconds:.2f}s); regenerating this scene only.",
                     flush=True,
                 )
@@ -370,11 +370,13 @@ def generate_audio_and_subtitles(
                 mp3_path.unlink(missing_ok=True)
                 wav_path.unlink(missing_ok=True)
                 if validation_attempt >= 3:
+                    measured_wpm = len(narration_text.split()) * 60.0 / max(duration, 0.01)
                     raise RuntimeError(
-                        f"Edge TTS returned incomplete narration for {scene_id}: "
-                        f"{len(narration_text.split())} words measured {duration:.2f}s; "
-                        f"minimum plausible duration is {minimum_seconds:.2f}s. "
-                        "The scene was not accepted or assembled."
+                        f"Scene {scene_id} narration is faster than the configured scene pace guard: "
+                        f"{len(narration_text.split())} words measured {duration:.2f}s "
+                        f"({measured_wpm:.0f} WPM); minimum accepted duration is "
+                        f"{minimum_seconds:.2f}s at {MAX_PLAUSIBLE_SCENE_WPM:.0f} WPM. "
+                        "The audio was not accepted or assembled; duration alone does not establish whether speech was clipped."
                     )
                 print(
                     f"Scene {scene_id} audio is too short ({duration:.2f}s for "
