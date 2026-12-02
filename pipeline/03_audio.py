@@ -40,6 +40,30 @@ def _duration(path: Path) -> float:
         raise RuntimeError(f"Could not read audio duration for {path}") from exc
 
 
+MAX_PLAUSIBLE_SCENE_WPM = 200.0
+MIN_SCENE_AUDIO_FLOOR_SECONDS = 0.75
+SCENE_AUDIO_DURATION_TOLERANCE_SECONDS = 0.15
+
+
+def _minimum_scene_audio_seconds(narration_text: str) -> float:
+    """Minimum duration that prevents implausibly fast or partial scene recordings."""
+    word_count = len(str(narration_text or "").strip().split())
+    if word_count <= 0:
+        return float("inf")
+    expected = word_count * 60.0 / MAX_PLAUSIBLE_SCENE_WPM
+    return max(
+        MIN_SCENE_AUDIO_FLOOR_SECONDS,
+        expected - SCENE_AUDIO_DURATION_TOLERANCE_SECONDS,
+    )
+
+
+def _scene_audio_duration_is_plausible(path: Path, narration_text: str) -> bool:
+    try:
+        return _duration(path) + 0.01 >= _minimum_scene_audio_seconds(narration_text)
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+
 def _has_audio_stream(path: Path) -> bool:
     if not path.is_file() or path.stat().st_size <= 256 or not shutil.which("ffprobe"):
         return False
@@ -278,10 +302,11 @@ def generate_audio_and_subtitles(
     reused_audio_scenes: list[str] = []
     regenerated_audio_scenes: list[str] = []
     manifest = []
+    # Trim only true trailing silence. A quiet final syllable must not be discarded.
     silence_trim_filter = (
         "silenceremove=start_periods=1:start_duration=0.08:start_threshold=-48dB,"
         "areverse,"
-        "silenceremove=start_periods=1:start_duration=0.25:start_threshold=-42dB,"
+        "silenceremove=start_periods=1:start_duration=0.10:start_threshold=-55dB,"
         "areverse"
     )
 
@@ -303,29 +328,64 @@ def generate_audio_and_subtitles(
             and previous.get("tail_silence_trimmed") is True
             and _has_audio_stream(mp3_path)
             and _has_audio_stream(wav_path)
+            and _scene_audio_duration_is_plausible(wav_path, narration_text)
         )
+        if (
+            not cache_is_current
+            and previous.get("narration_text_sha256") == text_hash
+            and wav_path.is_file()
+            and _has_audio_stream(wav_path)
+        ):
+            cached_seconds = _duration(wav_path)
+            minimum_seconds = _minimum_scene_audio_seconds(narration_text)
+            if cached_seconds + 0.01 < minimum_seconds:
+                print(
+                    f"Cached narration {scene_id} is too short for {len(narration_text.split())} words "
+                    f"({cached_seconds:.2f}s; minimum {minimum_seconds:.2f}s); regenerating this scene only.",
+                    flush=True,
+                )
 
         print(f"Narration audio {scene_index}/{total_scenes}: {scene_id}", flush=True)
         if force_regenerate or not cache_is_current:
-            # Preserve the previous recording until a replacement MP3 is complete.
-            # _synthesize writes to a temporary file and atomically replaces the MP3.
-            _run_async_safely(_synthesize(narration_text, mp3_path, selected_voice))
-            if not mp3_path.is_file() or mp3_path.stat().st_size <= 256 or not _has_audio_stream(mp3_path):
-                raise RuntimeError(f"Edge TTS did not produce valid narration for {scene_id}.")
-            # The old WAV no longer matches the newly replaced MP3; rebuild it below.
-            if wav_path.exists():
-                wav_path.unlink()
+            # A successful HTTP/TTS response can still contain an incomplete audio stream.
+            # Validate the rendered WAV against the line's word count before accepting it.
+            minimum_seconds = _minimum_scene_audio_seconds(narration_text)
+            for validation_attempt in range(1, 4):
+                # _synthesize writes to a temporary file and atomically replaces the MP3.
+                _run_async_safely(_synthesize(narration_text, mp3_path, selected_voice))
+                if not mp3_path.is_file() or mp3_path.stat().st_size <= 256 or not _has_audio_stream(mp3_path):
+                    raise RuntimeError(f"Edge TTS did not produce valid narration for {scene_id}.")
+
+                wav_path.unlink(missing_ok=True)
+                _run([
+                    "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                    "-i", str(mp3_path), "-af", silence_trim_filter,
+                    "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le",
+                    str(wav_path),
+                ])
+                duration = _duration(wav_path)
+                if duration + 0.01 >= minimum_seconds:
+                    break
+
+                mp3_path.unlink(missing_ok=True)
+                wav_path.unlink(missing_ok=True)
+                if validation_attempt >= 3:
+                    raise RuntimeError(
+                        f"Edge TTS returned incomplete narration for {scene_id}: "
+                        f"{len(narration_text.split())} words measured {duration:.2f}s; "
+                        f"minimum plausible duration is {minimum_seconds:.2f}s. "
+                        "The scene was not accepted or assembled."
+                    )
+                print(
+                    f"Scene {scene_id} audio is too short ({duration:.2f}s for "
+                    f"{len(narration_text.split())} words); retrying the same narrator "
+                    f"({validation_attempt + 1}/3).",
+                    flush=True,
+                )
             regenerated_audio_scenes.append(scene_id)
         else:
             reused_audio_scenes.append(scene_id)
-
-        if not wav_path.is_file():
-            _run([
-                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-                "-i", str(mp3_path), "-af", silence_trim_filter,
-                "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le",
-                str(wav_path),
-            ])
+            duration = _duration(wav_path)
 
         duration = round(_duration(wav_path), 3)
         manifest.append({
