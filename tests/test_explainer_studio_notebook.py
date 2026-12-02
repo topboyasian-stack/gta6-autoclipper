@@ -164,15 +164,19 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertTrue(namespace["is_supported_narration_tts_rate"]("-16%"))
         self.assertTrue(namespace["is_supported_narration_tts_rate"]("+4%"))
         self.assertFalse(namespace["is_supported_narration_tts_rate"]("+30%"))
-        # Episode 04 measured 120.7 WPM at -16%; it must recover faster, not repeat -16%.
+        # Recovery is deliberately limited to four percentage points per attempt.
+        # Episode 04's 120.7 WPM is now accepted without regenerating good audio.
         self.assertEqual(
             namespace["suggest_narration_tts_rate"]("-16%", 120.7, 150.0),
-            "+4%",
+            "-12%",
         )
-        self.assertLess(
-            int(namespace["suggest_narration_tts_rate"]("-14%", 190.0, 150.0).rstrip("%")),
-            -14,
+        self.assertEqual(
+            namespace["suggest_narration_tts_rate"]("-14%", 190.0, 150.0),
+            "-18%",
         )
+        self.assertIn("MIN_NARRATION_WPM = 115.0", runner_source)
+        self.assertIn("MIN_NARRATION_WPM <= metrics[\"natural_wpm\"]", runner_source)
+        self.assertIn("restore_missing_timing_backup_assets()", runner_source)
 
     def test_timing_recovery_is_audio_only_and_never_replans(self):
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
