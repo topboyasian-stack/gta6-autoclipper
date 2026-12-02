@@ -49,8 +49,67 @@ class AudioPipelineTests(unittest.TestCase):
                 )
             )
 
+    def test_v4_cached_mp3_is_reprocessed_with_safe_filter_without_tts(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory)
+            audio_dir = output / "audio"
+            audio_dir.mkdir()
+            narration = "I want you to notice this box before ships."
+            (output / "episode.json").write_text(
+                json.dumps({"scenes": [{"scene_number": 1, "narration": narration}]}),
+                encoding="utf-8",
+            )
+            mp3_path = audio_dir / "scene_001.mp3"
+            wav_path = audio_dir / "scene_001.wav"
+            mp3_path.write_bytes(b"valid-mp3-data" * 40)
+            wav_path.write_bytes(b"old-wav-data" * 40)
+            manifest = {
+                "voice": "en-US-AndrewMultilingualNeural",
+                "voice_provider": "Edge TTS",
+                "audio_pipeline_version": 4,
+                "tts_rate": self.audio.TTS_RATE,
+                "scene_pause_seconds": 0.08,
+                "scenes": [{
+                    "scene_number": 1,
+                    "audio_mp3": str(mp3_path),
+                    "audio_wav": str(wav_path),
+                    "duration_seconds": 2.04,
+                    "voice": "en-US-AndrewMultilingualNeural",
+                    "narration_text": narration,
+                    "narration_text_sha256": __import__("hashlib").sha256(narration.encode("utf-8")).hexdigest(),
+                    "audio_pipeline_version": 4,
+                    "tts_rate": self.audio.TTS_RATE,
+                    "tail_silence_trimmed": True,
+                }],
+            }
+            (audio_dir / "narration_manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+
+            synthesize = AsyncMock()
+            def fake_run(command):
+                Path(command[-1]).write_bytes(b"rebuilt-safe-wav-data" * 30)
+            def has_audio_stream(path):
+                return path.is_file() and path.stat().st_size > 256
+
+            with (
+                patch.object(self.audio, "_synthesize", new=synthesize),
+                patch.object(self.audio, "_run", side_effect=fake_run),
+                patch.object(self.audio, "_duration", return_value=2.31),
+                patch.object(self.audio, "_has_audio_stream", side_effect=has_audio_stream),
+            ):
+                result = self.audio.generate_audio_and_subtitles(
+                    output, voice="en-US-AndrewMultilingualNeural", make_subtitles=False,
+                    scene_pause_seconds=0.08,
+                )
+
+            synthesize.assert_not_awaited()
+            self.assertEqual(result["regenerated_audio_scenes"], ["scene_001"])
+            self.assertEqual(result["reused_audio_scenes"], [])
+            refreshed = json.loads((audio_dir / "narration_manifest.json").read_text(encoding="utf-8"))
+            self.assertEqual(refreshed["audio_pipeline_version"], 5)
+            self.assertEqual(refreshed["scenes"][0]["audio_pipeline_version"], 5)
+
     def test_synthesize_retries_no_audio_received_and_atomically_saves_audio(self):
-        self.assertEqual(self.audio.AUDIO_PIPELINE_VERSION, 4)
+        self.assertEqual(self.audio.AUDIO_PIPELINE_VERSION, 5)
         class NoAudioReceived(Exception):
             pass
 
