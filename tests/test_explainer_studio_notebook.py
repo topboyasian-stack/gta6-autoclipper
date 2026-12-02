@@ -64,6 +64,46 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertIn("PREBUILT_EP04_PLAN_PATH.read_text(encoding=", source)
         self.assertNotIn("from pipeline.models import EpisodePackage", source)
 
+    def test_short_spoken_line_is_allowed_when_visual_time_is_padded_with_silence(self) -> None:
+        notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+        source = "\n".join(
+            "".join(cell.get("source", []))
+            if isinstance(cell.get("source", []), list)
+            else cell.get("source", "")
+            for cell in notebook.get("cells", [])
+        )
+        tree = ast.parse(source, filename=str(NOTEBOOK))
+        helper = next(
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef) and node.name == "narration_scene_audio_passes"
+        )
+        namespace = {
+            "math": __import__("math"),
+            "FLOW_MAX_CLIP_SECONDS": 10,
+            "MAX_SCENE_ALIGNMENT_DRIFT_SECONDS": 0.75,
+        }
+        exec(compile(ast.Module(body=[helper], type_ignores=[]), str(NOTEBOOK), "exec"), namespace)
+        self.assertTrue(namespace["narration_scene_audio_passes"](2.03))
+        self.assertFalse(namespace["narration_scene_audio_passes"](0.25))
+        self.assertFalse(namespace["narration_scene_audio_passes"](11.0))
+        self.assertIn("apad=whole_dur={td:.3f}", source)
+        self.assertIn("silence is padded until that scene", source)
+
+    def test_interrupted_tts_manifest_rate_is_reused_without_profile_sidecar(self) -> None:
+        notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+        source = "\n".join(
+            "".join(cell.get("source", []))
+            if isinstance(cell.get("source", []), list)
+            else cell.get("source", "")
+            for cell in notebook.get("cells", [])
+        )
+        self.assertIn("Recovered Andrew's last measured TTS rate", source)
+        self.assertIn('interrupted_manifest.get("audio_pipeline_version") == 4', source)
+        self.assertIn(
+            "reusable_preparation_ready = reusable_audio_ready and reusable_captions_ready and reusable_manifest_ready",
+            source,
+        )
+
     def test_colab_requirements_exclude_conflicting_backend_pins(self) -> None:
         requirements = (ROOT / "requirements-colab.txt").read_text(encoding="utf-8").lower()
         for package in ("google-genai==", "pydantic==", "python-dotenv==", "edge-tts==", "faster-whisper==", "av=="):
