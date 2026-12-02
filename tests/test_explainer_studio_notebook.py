@@ -139,6 +139,7 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         }
         exec(compile(ast.Module(body=[flow_helper], type_ignores=[]), str(NOTEBOOK), "exec"), flow_namespace)
         self.assertEqual(flow_namespace["flow_clip_duration_for_scene"](1, 8, 3.42, 0.08), 4)
+        self.assertEqual(flow_namespace["flow_clip_duration_for_scene"](2, 7, 2.45, 0.08), 4)
         flow_namespace["IS_EP04_STORY_PROFILE"] = False
         self.assertEqual(flow_namespace["flow_clip_duration_for_scene"](2, 8, 2.97, 0.08), 3)
         self.assertIn("preflight_overruns", runner_source)
@@ -151,7 +152,7 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         clean_end = runner_source.index("\ndef detect_video_encoder", clean_start)
         self.assertNotIn('"silenceremove', runner_source[clean_start:clean_end])
 
-    def test_episode04_story_plan_has_twelve_complete_eight_word_beats(self) -> None:
+    def test_episode04_story_plan_has_twelve_scene_fit_beats(self) -> None:
         episode_path = ROOT / "episode_plans" / "EP04_shipping_container.json"
         episode = json.loads(episode_path.read_text(encoding="utf-8"))
         self.assertNotIn("narration_revision", episode)
@@ -163,7 +164,7 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertEqual(len(scenes), 12)
         self.assertEqual(
             [len(str(scene.get("narration") or "").split()) for scene in scenes],
-            [8] * 12,
+            [8, 8, 8, 7, 7, 8, 8, 8, 7, 8, 7, 8],
         )
         # Rewriting speech must not remove the scene-matched Flow prompts.
         self.assertTrue(all(scene.get("start_frame_prompt") for scene in scenes))
