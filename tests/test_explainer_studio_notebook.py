@@ -66,13 +66,19 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
 
     def test_short_spoken_line_is_allowed_when_visual_time_is_padded_with_silence(self) -> None:
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
-        source = "\n".join(
+        runner = next(
+            cell for cell in notebook["cells"]
+            if cell.get("cell_type") == "code" and cell.get("id") == "explainer-studio-runner"
+        )
+        runner_source = runner.get("source", "")
+        runner_source = "".join(runner_source) if isinstance(runner_source, list) else runner_source
+        tree = ast.parse(runner_source, filename=f"{NOTEBOOK}:explainer-studio-runner")
+        source = "\\n".join(
             "".join(cell.get("source", []))
             if isinstance(cell.get("source", []), list)
             else cell.get("source", "")
             for cell in notebook.get("cells", [])
         )
-        tree = ast.parse(source, filename=str(NOTEBOOK))
         helper = next(
             node for node in ast.walk(tree)
             if isinstance(node, ast.FunctionDef) and node.name == "narration_scene_audio_passes"
@@ -86,8 +92,8 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertTrue(namespace["narration_scene_audio_passes"](2.03))
         self.assertFalse(namespace["narration_scene_audio_passes"](0.25))
         self.assertFalse(namespace["narration_scene_audio_passes"](11.0))
-        self.assertIn("apad=whole_dur={td:.3f}", source)
-        self.assertIn("silence is padded until that scene", source)
+        self.assertIn("apad=whole_dur={td:.3f}", runner_source)
+        self.assertIn("silence is padded until that scene", runner_source)
 
     def test_interrupted_tts_manifest_rate_is_reused_without_profile_sidecar(self) -> None:
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
