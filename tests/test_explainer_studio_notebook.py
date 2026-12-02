@@ -121,8 +121,8 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertFalse(fit_namespace["scene_narration_fits_visual"](3.85, 0.08, 4.0))
         self.assertFalse(fit_namespace["scene_narration_fits_visual"](4.0, 0.08, 4.0))
         self.assertIn("target_dur = round(clip_dur, 3)", runner_source)
-        self.assertIn("MIN_NARRATION_SECONDS = 35.0 if int(EPISODE_NUM) == 4", runner_source)
-        self.assertIn('MIN_NARRATION_SECONDS <= metrics["timeline_seconds"]', runner_source)
+        self.assertIn("IS_EP04_STORY_PROFILE = (", runner_source)
+        self.assertIn('MIN_EPISODE_SECONDS <= metrics["timeline_seconds"]', runner_source)
         self.assertIn('MIN_EPISODE_SECONDS <= metrics["flow_aligned_timeline_seconds"]', runner_source)
         self.assertIn("flow_clip_duration_for_scene(", runner_source)
         flow_helper = next(
@@ -139,8 +139,8 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
             "FLOW_MAX_CLIP_SECONDS": 10,
         }
         exec(compile(ast.Module(body=[flow_helper], type_ignores=[]), str(NOTEBOOK), "exec"), flow_namespace)
-        self.assertEqual(flow_namespace["flow_clip_duration_for_scene"](1, 7, 2.97, 0.08), 4)
-        self.assertEqual(flow_namespace["flow_clip_duration_for_scene"](2, 8, 2.97, 0.08), 3)
+        self.assertEqual(flow_namespace["flow_clip_duration_for_scene"](1, 8, 3.42, 0.08), 4)
+        self.assertEqual(flow_namespace["flow_clip_duration_for_scene"](2, 9, 3.42, 0.08), 3)
         self.assertIn("preflight_overruns", runner_source)
         self.assertIn("No video was assembled, no spoken words were cut", runner_source)
         self.assertNotIn(
@@ -163,7 +163,7 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertEqual(len(scenes), 12)
         self.assertEqual(
             [len(str(scene.get("narration") or "").split()) for scene in scenes],
-            [7] * 12,
+            [8] * 12,
         )
         # Rewriting speech must not remove the scene-matched Flow prompts.
         self.assertTrue(all(scene.get("start_frame_prompt") for scene in scenes))
