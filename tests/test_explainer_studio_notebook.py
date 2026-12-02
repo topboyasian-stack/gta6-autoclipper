@@ -46,11 +46,11 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
 
         self.assertLess(guard, dependency_install)
         self.assertLess(plan_validation, media_backup)
-        self.assertIn("Restored a working copy of previous", source)
-        self.assertNotIn("shutil.move(str(media_dir), str(backup_dir))", source)
-        self.assertNotIn('ensure_python_deps(ROOT / "requirements.txt")', source)
-        self.assertIn("No audio or caption files have been moved or overwritten.", source)
-        self.assertIn("the plan needs regeneration; existing media will remain untouched until planning prerequisites pass.", source)
+        self.assertIn("Restored a working copy of previous", runner_source)
+        self.assertNotIn("shutil.move(str(media_dir), str(backup_dir))", runner_source)
+        self.assertNotIn('ensure_python_deps(ROOT / "requirements.txt")', runner_source)
+        self.assertIn("No audio or caption files have been moved or overwritten.", runner_source)
+        self.assertIn("the plan needs regeneration; existing media will remain untouched until planning prerequisites pass.", runner_source)
 
     def test_curated_episode_four_plan_does_not_require_pipeline_import(self) -> None:
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
@@ -162,7 +162,7 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         runner_source = runner.get("source", "")
         runner_source = "".join(runner_source) if isinstance(runner_source, list) else runner_source
         override = runner_source.index("# Episode 04's approved visuals are already in Flow.")
-        saved_validation = runner_source.index("if plan_path.is_file():")
+        saved_validation = runner_source.index("saved_scene_words = [")
         self.assertLess(override, saved_validation)
         self.assertIn('narration_revision_path.write_text(', source)
         self.assertIn('applied_narration_revision != EP04_NARRATION_REVISION', source)
