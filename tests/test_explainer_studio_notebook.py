@@ -97,7 +97,9 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertFalse(namespace["narration_scene_audio_passes"](11.0))
         # These are the actual short Episode 04 takes seen in the run log.
         self.assertFalse(namespace["narration_scene_audio_passes"](1.79, 9))
-        self.assertFalse(namespace["narration_scene_audio_passes"](2.12, 8))
+        self.assertTrue(namespace["narration_scene_audio_passes"](2.12, 8))
+        self.assertTrue(namespace["narration_scene_audio_passes"](2.31, 9))
+        self.assertFalse(namespace["narration_scene_audio_passes"](1.79, 9))
         self.assertTrue(namespace["narration_scene_audio_passes"](2.90, 9))
         self.assertIn("apad=whole_dur={td:.3f}", runner_source)
         self.assertIn("silence is padded until that scene", runner_source)
