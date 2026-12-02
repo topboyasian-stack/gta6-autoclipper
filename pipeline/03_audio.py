@@ -18,7 +18,7 @@ from config import NARRATOR_VOICE, WHISPER_MODEL
 TTS_MAX_ATTEMPTS = 4
 TTS_RETRY_BASE_DELAY_SECONDS = 1.5
 # Bump this when narration generation/voice provenance changes. Version 4 records the TTS prosody rate.
-AUDIO_PIPELINE_VERSION = 4
+AUDIO_PIPELINE_VERSION = 5
 TTS_RATE = os.getenv("MYSTERY_TTS_RATE", "-14%").strip() or "-14%"
 
 
@@ -320,50 +320,65 @@ def generate_audio_and_subtitles(
         wav_path = audio_dir / f"{scene_id}.wav"
         text_hash = hashlib.sha256(narration_text.encode("utf-8")).hexdigest()
         previous = previous_by_scene.get(scene_number, {})
-        cache_is_current = (
+        cache_mp3_is_current = (
             previous.get("narration_text_sha256") == text_hash
             and previous.get("voice") == selected_voice
-            and previous.get("audio_pipeline_version") == AUDIO_PIPELINE_VERSION
             and previous.get("tts_rate") == TTS_RATE
-            and previous.get("tail_silence_trimmed") is True
             and _has_audio_stream(mp3_path)
+        )
+        cache_is_current = (
+            cache_mp3_is_current
+            and previous.get("audio_pipeline_version") == AUDIO_PIPELINE_VERSION
+            and previous.get("tail_silence_trimmed") is True
             and _has_audio_stream(wav_path)
             and _scene_audio_duration_is_plausible(wav_path, narration_text)
         )
-        if (
-            not cache_is_current
-            and previous.get("narration_text_sha256") == text_hash
-            and wav_path.is_file()
-            and _has_audio_stream(wav_path)
-        ):
-            cached_seconds = _duration(wav_path)
-            minimum_seconds = _minimum_scene_audio_seconds(narration_text)
-            if cached_seconds + 0.01 < minimum_seconds:
-                print(
-                    f"Cached narration {scene_id} is faster than the configured pace guard for {len(narration_text.split())} words "
-                    f"({cached_seconds:.2f}s; minimum {minimum_seconds:.2f}s); regenerating this scene only.",
-                    flush=True,
-                )
 
         print(f"Narration audio {scene_index}/{total_scenes}: {scene_id}", flush=True)
-        if force_regenerate or not cache_is_current:
-            # A successful HTTP/TTS response can still contain an incomplete audio stream.
+
+        def rebuild_wav_from_mp3() -> float:
+            """Recreate the prepared WAV with the current conservative tail filter."""
+            wav_path.unlink(missing_ok=True)
+            _run([
+                "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                "-i", str(mp3_path), "-af", silence_trim_filter,
+                "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le",
+                str(wav_path),
+            ])
+            if not _has_audio_stream(wav_path):
+                raise RuntimeError(f"Could not rebuild a valid narration WAV for {scene_id}.")
+            return _duration(wav_path)
+
+        needs_tts = force_regenerate or not cache_mp3_is_current
+        if not needs_tts and not cache_is_current:
+            # Pipeline v5 can refresh old WAVs directly from matching MP3s. This
+            # preserves existing Edge-TTS speech and avoids unnecessary TTS calls.
+            print(
+                f"Refreshing {scene_id} WAV from its verified cached MP3 using the safer tail filter.",
+                flush=True,
+            )
+            duration = rebuild_wav_from_mp3()
+            if duration + 0.01 < _minimum_scene_audio_seconds(narration_text):
+                measured_wpm = len(narration_text.split()) * 60.0 / max(duration, 0.01)
+                print(
+                    f"Cached MP3 for {scene_id} remains faster than the configured pace guard "
+                    f"({duration:.2f}s; {measured_wpm:.0f} WPM); a fresh same-voice recording is required.",
+                    flush=True,
+                )
+                needs_tts = True
+            else:
+                regenerated_audio_scenes.append(scene_id)
+
+        if needs_tts:
+            # A successful TTS response can still be abnormally short.
             # Validate the rendered WAV against the line's word count before accepting it.
             minimum_seconds = _minimum_scene_audio_seconds(narration_text)
             for validation_attempt in range(1, 4):
-                # _synthesize writes to a temporary file and atomically replaces the MP3.
                 _run_async_safely(_synthesize(narration_text, mp3_path, selected_voice))
                 if not mp3_path.is_file() or mp3_path.stat().st_size <= 256 or not _has_audio_stream(mp3_path):
                     raise RuntimeError(f"Edge TTS did not produce valid narration for {scene_id}.")
 
-                wav_path.unlink(missing_ok=True)
-                _run([
-                    "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
-                    "-i", str(mp3_path), "-af", silence_trim_filter,
-                    "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le",
-                    str(wav_path),
-                ])
-                duration = _duration(wav_path)
+                duration = rebuild_wav_from_mp3()
                 if duration + 0.01 >= minimum_seconds:
                     break
 
@@ -385,9 +400,8 @@ def generate_audio_and_subtitles(
                     flush=True,
                 )
             regenerated_audio_scenes.append(scene_id)
-        else:
+        elif cache_is_current:
             reused_audio_scenes.append(scene_id)
-            duration = _duration(wav_path)
 
         duration = round(_duration(wav_path), 3)
         manifest.append({
@@ -403,8 +417,17 @@ def generate_audio_and_subtitles(
             "tail_silence_trimmed": True,
         })
         # Persist each completed scene so a later TTS failure is resume-safe.
+        completed_numbers = {int(entry["scene_number"]) for entry in manifest}
+        carried_forward = [
+            entry for number, entry in previous_by_scene.items()
+            if number not in completed_numbers
+        ]
+        checkpoint = sorted(
+            [*manifest, *carried_forward],
+            key=lambda entry: int(entry["scene_number"]),
+        )
         _save_narration_manifest(
-            manifest_path, selected_voice, scene_pause_seconds, manifest
+            manifest_path, selected_voice, scene_pause_seconds, checkpoint
         )
 
     _save_narration_manifest(
