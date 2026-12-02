@@ -28,12 +28,18 @@ class AudioPipelineTests(unittest.TestCase):
     def test_scene_duration_guard_rejects_implausibly_fast_partial_audio(self):
         self.assertAlmostEqual(
             self.audio._minimum_scene_audio_seconds("one two three four five six seven eight nine"),
-            2.55,
+            2.198,
         )
         with patch.object(self.audio, "_duration", return_value=1.79):
             self.assertFalse(
                 self.audio._scene_audio_duration_is_plausible(
                     Path("scene_001.wav"), "one two three four five six seven eight nine"
+                )
+            )
+        with patch.object(self.audio, "_duration", return_value=2.31):
+            self.assertTrue(
+                self.audio._scene_audio_duration_is_plausible(
+                    Path("scene_001.wav"), "I want you to notice this box before ships."
                 )
             )
         with patch.object(self.audio, "_duration", return_value=2.90):
