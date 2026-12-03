@@ -122,7 +122,7 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertFalse(fit_namespace["scene_narration_fits_visual"](4.0, 0.08, 4.0))
         self.assertIn("target_dur = round(clip_dur, 3)", runner_source)
         self.assertIn("IS_EP04_STORY_PROFILE = (", runner_source)
-        self.assertIn('MIN_EPISODE_SECONDS <= metrics["timeline_seconds"]', runner_source)
+        self.assertIn("episode_timeline_gate_passes(", runner_source)
         self.assertIn('MIN_EPISODE_SECONDS <= metrics["flow_aligned_timeline_seconds"]', runner_source)
         self.assertIn("flow_clip_duration_for_scene(", runner_source)
         flow_helper = next(
