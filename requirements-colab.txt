@@ -1,7 +1,6 @@
 # Minimal packages for the Colab-driven explainer pipeline.
-# Deliberately excludes backend web-server pins and a forced google-auth version.
+# Deliberately excludes backend web-server pins. Let google-genai resolve a compatible google-auth version.
 google-genai==2.34.0
-google-auth==2.49.0
 pydantic==2.14.4
 python-dotenv==1.2.1
 faster-whisper==1.2.1
