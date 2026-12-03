@@ -138,7 +138,7 @@ def _manifest_audio(project_output, n):
         seen.add(str(p))
         if p.is_file() and p.stat().st_size:
             try:
-                if _probe(p)["has_audio"]:
+                if _audio_duration(p) > 0:
                     return p
             except Exception:
                 pass
