@@ -68,6 +68,102 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+
+
+# A narrowly scoped editorial correction approved for the interrupted EP05 project.
+_EP05_SCENE01_PROJECT_ID = (
+    "20261203_122916_explainer_2d_EP05_Why_Bridges_Have_Gaps_How_temperature_ch"
+)
+_EP05_SCENE01_NARRATION = (
+    "Have you noticed the metal expansion joints on some bridges?"
+)
+
+
+def _apply_ep05_scene01_narration_revision(output_dir: Path) -> bool:
+    """Update only EP05 Scene 01 before the notebook builds narration and Flow prompts."""
+    output_dir = output_dir.resolve()
+    if output_dir.parent.name != _EP05_SCENE01_PROJECT_ID:
+        return False
+
+    episode_path = output_dir / "episode.json"
+    if not episode_path.is_file():
+        return False
+
+    payload = json.loads(episode_path.read_text(encoding="utf-8"))
+    scenes = payload.get("scenes") or []
+    if len(scenes) != 12 or not isinstance(scenes[0], dict):
+        raise ValueError(
+            "EP05 Scene 01 correction requires its existing 12-scene plan. "
+            "No scene was changed."
+        )
+    if int(scenes[0].get("scene_number", 1)) != 1:
+        raise ValueError(
+            "EP05 plan does not begin with Scene 01. The saved plan was left unchanged."
+        )
+
+    old_line = str(scenes[0].get("narration") or "").strip()
+    if old_line == _EP05_SCENE01_NARRATION:
+        return False
+
+    # Back up the complete saved plan once. Scenes 02–12 and all visual directions
+    # remain byte-for-byte equivalent at the data-field level.
+    backup_path = output_dir / "episode.before_scene01_expansion_joints_revision.json"
+    if not backup_path.exists():
+        shutil.copy2(episode_path, backup_path)
+
+    scenes[0]["narration"] = _EP05_SCENE01_NARRATION
+    payload["narration_script"] = " ".join(
+        str(scene.get("narration") or "").strip()
+        for scene in scenes
+    ).strip()
+
+    # Revalidate against the canonical schema before replacing the saved plan.
+    from pipeline.models import EpisodePackage
+    EpisodePackage.model_validate(payload)
+
+    temporary_path = episode_path.with_name("episode.scene01_revision.tmp")
+    temporary_path.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False) + "\\n",
+        encoding="utf-8",
+    )
+    temporary_path.replace(episode_path)
+
+    # Keep a present narration manifest aligned with the approved script. The next
+    # Flow-native manifest build will also derive Scene 01's estimate from this line.
+    manifest_path = output_dir / "audio" / "narration_manifest.json"
+    if manifest_path.is_file():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest_scenes = manifest.get("scenes") or []
+            for item in manifest_scenes:
+                if isinstance(item, dict) and int(item.get("scene_number", 0)) == 1:
+                    item["narration"] = _EP05_SCENE01_NARRATION
+            manifest_backup = output_dir / "audio" / (
+                "narration_manifest.before_scene01_expansion_joints_revision.json"
+            )
+            if not manifest_backup.exists():
+                shutil.copy2(manifest_path, manifest_backup)
+            manifest_temp = manifest_path.with_name("narration_manifest.scene01_revision.tmp")
+            manifest_temp.write_text(
+                json.dumps(manifest, indent=2, ensure_ascii=False) + "\\n",
+                encoding="utf-8",
+            )
+            manifest_temp.replace(manifest_path)
+        except (OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
+            raise RuntimeError(
+                "EP05 Scene 01 narration was updated, but its narration manifest "
+                f"could not be aligned safely: {exc}"
+            ) from exc
+
+    print(
+        "EP05 Scene 01 narration corrected: "
+        f"{old_line!r} -> {_EP05_SCENE01_NARRATION!r}. "
+        "Scenes 02–12, their narration, and their visual directions were preserved.",
+        flush=True,
+    )
+    return True
+
+
 def _plan(topic: str, output_dir: Path, scene_count: int, force: bool, topic_instructions: str = "") -> dict:
     from pipeline.models import EpisodePackage
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -88,17 +184,22 @@ def _plan(topic: str, output_dir: Path, scene_count: int, force: bool, topic_ins
                     "Use --force-plan to request a corrected plan. "
                     f"Validation details: {exc}"
                 ) from exc
+        revised = _apply_ep05_scene01_narration_revision(output_dir)
+        if revised:
+            saved = EpisodePackage.model_validate_json(episode_path.read_text(encoding="utf-8"))
         return {"status": "reused_existing_plan", "episode_json": str(episode_path), "title": saved.title,
                 "scene_count": len(saved.scenes),
-                "message": "Existing episode.json passed the active profile checks and was preserved."}
+                "message": "Existing episode.json passed the active profile checks; the approved EP05 Scene 01 revision was applied when applicable."}
     if episode_path.is_file() and force:
         from datetime import datetime, timezone
         backup = output_dir / f"episode.backup.{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json"
         shutil.copy2(episode_path, backup)
     planner = _load_numbered_stage("01_planner.py", "mystery_planner_stage")
-    return planner.generate_episode(
+    result = planner.generate_episode(
         topic, output_dir, scene_count=scene_count, topic_instructions=topic_instructions
     )
+    _apply_ep05_scene01_narration_revision(output_dir)
+    return result
 
 
 def _prepare(args) -> dict:
