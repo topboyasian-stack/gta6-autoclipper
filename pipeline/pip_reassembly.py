@@ -53,6 +53,21 @@ def _probe(path):
     }
 
 
+def _audio_duration(path):
+    path = Path(path)
+    data = json.loads(_run(["ffprobe", "-v", "error", "-show_streams",
+                            "-show_format", "-of", "json", str(path)]))
+    streams = data.get("streams", [])
+    audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    if audio is None:
+        raise ReassemblyError(f"No audio stream in saved narration: {path}")
+    fmt_duration = float((data.get("format") or {}).get("duration") or 0)
+    duration = float(audio.get("duration") or fmt_duration)
+    if duration <= 0:
+        raise ReassemblyError(f"Could not determine narration duration: {path}")
+    return duration
+
+
 def _sha256(path):
     h = hashlib.sha256()
     with Path(path).open("rb") as f:
@@ -188,7 +203,7 @@ def reassemble_existing_project(project_id, project_output_dir, *,
                 video_dur, embedded_dur = row["duration"], row["audio_duration"]
                 external = Path(row["external_audio"]) if row["external_audio"] else None
                 chosen_audio_dur = embedded_dur if row["audio_source"] == "embedded" else (
-                    _probe(external)["duration"] if external else 0.0)
+                    _audio_duration(external) if external else 0.0)
                 duration = max(video_dur, chosen_audio_dur)
                 pad = max(0.0, duration - video_dur)
                 vf = (f"scale={width}:{height}:force_original_aspect_ratio=increase,"
