@@ -110,6 +110,19 @@ def _scene_clips(clips_dir, expected_count):
     return [found[n] for n in range(1, count + 1)]
 
 
+def _native_audio_manifest(project_output):
+    manifest_path = Path(project_output) / "audio" / "narration_manifest.json"
+    if not manifest_path.is_file():
+        return False
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except Exception:
+        return False
+    source = str(manifest.get("source") or "").lower()
+    version = str(manifest.get("audio_pipeline_version") or "").lower()
+    return "google_flow_native_audio" in source or version.startswith("flow-native")
+
+
 def _manifest_audio(project_output, n):
     manifest_path = Path(project_output) / "audio" / "narration_manifest.json"
     row = None
@@ -171,8 +184,16 @@ def reassemble_existing_project(project_id, project_output_dir, *,
     inventory, before, silent = [], {}, []
     for n, clip in enumerate(clips, 1):
         meta = _probe(clip)
-        external = None if meta["has_audio"] else _manifest_audio(output, n)
-        audio_source = "embedded" if meta["has_audio"] else ("saved_narration" if external else "none")
+        external = _manifest_audio(output, n)
+        prefer_saved_narration = external is not None and not _native_audio_manifest(output)
+        if prefer_saved_narration:
+            audio_source = "saved_narration"
+        elif meta["has_audio"]:
+            audio_source = "embedded"
+        elif external:
+            audio_source = "saved_narration"
+        else:
+            audio_source = "none"
         if audio_source == "none":
             silent.append(f"scene_{n:02d}")
         before[str(clip)] = _sha256(clip)
