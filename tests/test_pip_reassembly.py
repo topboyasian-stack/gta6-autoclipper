@@ -82,6 +82,60 @@ class PipReassemblyTests(unittest.TestCase):
             self.assertEqual(len(list(clips.glob("scene_*.mp4"))), 2)
             self.assertTrue(Path(report["report_path"]).is_file())
 
+    def test_saved_legacy_narration_takes_precedence_over_clip_audio(self):
+        with tempfile.TemporaryDirectory() as temp:
+            project = Path(temp) / "project"
+            self.make_video(project / "flow_clips" / "scene_01.mp4", with_audio=True)
+            audio = project / "audio" / "scene_01.wav"
+            audio.parent.mkdir(parents=True)
+            _ffmpeg(
+                "-f", "lavfi", "-i", "sine=frequency=660:sample_rate=48000:duration=0.8",
+                "-c:a", "pcm_s16le", str(audio),
+            )
+            (project / "audio" / "narration_manifest.json").write_text(
+                json.dumps({
+                    "audio_pipeline_version": 5,
+                    "source": "edge_tts",
+                    "scenes": [{"scene_number": 1, "audio_wav": str(audio)}],
+                }),
+                encoding="utf-8",
+            )
+            (project / "episode.json").write_text(
+                json.dumps({"scenes": [{"narration": "one"}]}), encoding="utf-8"
+            )
+            report = reassemble_existing_project(
+                "20261203_test_EP01_project", project, width=180, height=320
+            )
+            self.assertEqual(report["source_inventory"][0]["audio_source"], "saved_narration")
+            self.assertTrue(Path(report["output"]).is_file())
+
+    def test_flow_native_manifest_keeps_embedded_flow_audio(self):
+        with tempfile.TemporaryDirectory() as temp:
+            project = Path(temp) / "project"
+            self.make_video(project / "flow_clips" / "scene_01.mp4", with_audio=True)
+            audio = project / "audio" / "scene_01.wav"
+            audio.parent.mkdir(parents=True)
+            _ffmpeg(
+                "-f", "lavfi", "-i", "sine=frequency=660:sample_rate=48000:duration=0.8",
+                "-c:a", "pcm_s16le", str(audio),
+            )
+            (project / "audio" / "narration_manifest.json").write_text(
+                json.dumps({
+                    "audio_pipeline_version": "flow-native-v1",
+                    "source": "google_flow_native_audio",
+                    "scenes": [{"scene_number": 1, "audio_wav": str(audio)}],
+                }),
+                encoding="utf-8",
+            )
+            (project / "episode.json").write_text(
+                json.dumps({"scenes": [{"narration": "one"}]}), encoding="utf-8"
+            )
+            report = reassemble_existing_project(
+                "20261203_test_EP01_project", project, width=180, height=320
+            )
+            self.assertEqual(report["source_inventory"][0]["audio_source"], "embedded")
+            self.assertTrue(Path(report["output"]).is_file())
+
     def test_missing_audio_blocks_reassembly_unless_intentionally_allowed(self):
         with tempfile.TemporaryDirectory() as temp:
             project = Path(temp) / "project"
