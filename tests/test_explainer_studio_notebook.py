@@ -178,6 +178,24 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertFalse(gate(60.0, 49.0, True))
         self.assertTrue(gate(42.0, 49.0, False))
 
+    def test_pip_uses_flow_native_voice_and_whisper_captions_without_edge_tts_fallback(self) -> None:
+        notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+        source = "\\n".join(
+            "".join(cell.get("source", []))
+            if isinstance(cell.get("source", []), list)
+            else cell.get("source", "")
+            for cell in notebook.get("cells", [])
+        )
+        self.assertIn("FLOW_NATIVE_NARRATION_MODE = True", source)
+        self.assertIn('FLOW_PIP_VOICE_NAME = "Pip Narrator"', source)
+        self.assertIn("@Voice: {FLOW_PIP_VOICE_NAME}", source)
+        self.assertIn("prepare_flow_native_audio_from_clips()", source)
+        self.assertIn("Whisper captions/transcript were generated from the actual Flow audio", source)
+        self.assertIn("Edge-TTS fallback is disabled", source)
+        self.assertIn("FLOW_NATIVE_TRANSCRIPT_MIN_MATCH", source)
+        self.assertIn("flow_native_voice_check.json", source)
+        self.assertIn("No external voice will be substituted", source)
+
     def test_episode04_story_plan_has_twelve_scene_fit_beats(self) -> None:
         episode_path = ROOT / "episode_plans" / "EP04_shipping_container.json"
         episode = json.loads(episode_path.read_text(encoding="utf-8"))
