@@ -101,67 +101,73 @@ def _apply_ep05_scene01_narration_revision(output_dir: Path) -> bool:
             "EP05 plan does not begin with Scene 01. The saved plan was left unchanged."
         )
 
+    changed = False
     old_line = str(scenes[0].get("narration") or "").strip()
-    if old_line == _EP05_SCENE01_NARRATION:
-        return False
+    if old_line != _EP05_SCENE01_NARRATION:
+        # Back up the complete saved plan once. Only Scene 01 narration changes.
+        backup_path = output_dir / "episode.before_scene01_expansion_joints_revision.json"
+        if not backup_path.exists():
+            shutil.copy2(episode_path, backup_path)
+        scenes[0]["narration"] = _EP05_SCENE01_NARRATION
+        changed = True
 
-    # Back up the complete saved plan once. Scenes 02–12 and all visual directions
-    # remain byte-for-byte equivalent at the data-field level.
-    backup_path = output_dir / "episode.before_scene01_expansion_joints_revision.json"
-    if not backup_path.exists():
-        shutil.copy2(episode_path, backup_path)
-
-    scenes[0]["narration"] = _EP05_SCENE01_NARRATION
-    payload["narration_script"] = " ".join(
+    corrected_script = " ".join(
         str(scene.get("narration") or "").strip()
         for scene in scenes
     ).strip()
+    if payload.get("narration_script") != corrected_script:
+        payload["narration_script"] = corrected_script
+        changed = True
 
-    # Revalidate against the canonical schema before replacing the saved plan.
-    from pipeline.models import EpisodePackage
-    EpisodePackage.model_validate(payload)
+    if changed:
+        # Revalidate against the canonical schema before replacing the saved plan.
+        from pipeline.models import EpisodePackage
+        EpisodePackage.model_validate(payload)
+        temporary_path = episode_path.with_name("episode.scene01_revision.tmp")
+        temporary_path.write_text(
+            json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        temporary_path.replace(episode_path)
 
-    temporary_path = episode_path.with_name("episode.scene01_revision.tmp")
-    temporary_path.write_text(
-        json.dumps(payload, indent=2, ensure_ascii=False) + "\\n",
-        encoding="utf-8",
-    )
-    temporary_path.replace(episode_path)
-
-    # Keep a present narration manifest aligned with the approved script. The next
-    # Flow-native manifest build will also derive Scene 01's estimate from this line.
+    # Keep any existing expected-script manifest aligned with the corrected narration.
+    manifest_changed = False
     manifest_path = output_dir / "audio" / "narration_manifest.json"
     if manifest_path.is_file():
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            manifest_scenes = manifest.get("scenes") or []
-            for item in manifest_scenes:
+            for item in (manifest.get("scenes") or []):
                 if isinstance(item, dict) and int(item.get("scene_number", 0)) == 1:
-                    item["narration"] = _EP05_SCENE01_NARRATION
-            manifest_backup = output_dir / "audio" / (
-                "narration_manifest.before_scene01_expansion_joints_revision.json"
-            )
-            if not manifest_backup.exists():
-                shutil.copy2(manifest_path, manifest_backup)
-            manifest_temp = manifest_path.with_name("narration_manifest.scene01_revision.tmp")
-            manifest_temp.write_text(
-                json.dumps(manifest, indent=2, ensure_ascii=False) + "\\n",
-                encoding="utf-8",
-            )
-            manifest_temp.replace(manifest_path)
+                    if item.get("narration") != _EP05_SCENE01_NARRATION:
+                        item["narration"] = _EP05_SCENE01_NARRATION
+                        manifest_changed = True
+            if manifest_changed:
+                manifest_backup = manifest_path.with_name(
+                    "narration_manifest.before_scene01_expansion_joints_revision.json"
+                )
+                if not manifest_backup.exists():
+                    shutil.copy2(manifest_path, manifest_backup)
+                manifest_temp = manifest_path.with_name("narration_manifest.scene01_revision.tmp")
+                manifest_temp.write_text(
+                    json.dumps(manifest, indent=2, ensure_ascii=False) + "\n",
+                    encoding="utf-8",
+                )
+                manifest_temp.replace(manifest_path)
         except (OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
             raise RuntimeError(
                 "EP05 Scene 01 narration was updated, but its narration manifest "
                 f"could not be aligned safely: {exc}"
             ) from exc
 
-    print(
-        "EP05 Scene 01 narration corrected: "
-        f"{old_line!r} -> {_EP05_SCENE01_NARRATION!r}. "
-        "Scenes 02–12, their narration, and their visual directions were preserved.",
-        flush=True,
-    )
-    return True
+    if changed or manifest_changed:
+        print(
+            "EP05 Scene 01 narration corrected to: "
+            f"{_EP05_SCENE01_NARRATION!r}. "
+            "Scenes 02–12, their narration, and their visual directions were preserved.",
+            flush=True,
+        )
+        return True
+    return False
 
 
 def _plan(topic: str, output_dir: Path, scene_count: int, force: bool, topic_instructions: str = "") -> dict:
