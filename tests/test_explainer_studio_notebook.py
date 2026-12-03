@@ -152,6 +152,32 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         clean_end = runner_source.index("\ndef detect_video_encoder", clean_start)
         self.assertNotIn('"silenceremove', runner_source[clean_start:clean_end])
 
+    def test_episode04_allows_short_narration_when_real_visual_timeline_is_in_range(self) -> None:
+        import ast
+
+        notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+        runner = next(cell for cell in notebook["cells"] if cell.get("id") == "explainer-studio-runner")
+        runner_source = "".join(runner.get("source", []))
+        tree = ast.parse(runner_source, filename=str(NOTEBOOK))
+        helper = next(
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef) and node.name == "episode_timeline_gate_passes"
+        )
+        namespace = {
+            "math": __import__("math"),
+            "MIN_EPISODE_SECONDS": 39.0,
+            "MAX_EPISODE_SECONDS": 59.0,
+        }
+        exec(compile(ast.Module(body=[helper], type_ignores=[]), str(NOTEBOOK), "exec"), namespace)
+        gate = namespace["episode_timeline_gate_passes"]
+        # Actual EP04 narration measured 38.83s; its clip-aligned target is about 49s.
+        self.assertTrue(gate(38.83, 49.0, True))
+        # The exception must not weaken other episodes or accept a short total visual runtime.
+        self.assertFalse(gate(38.83, 49.0, False))
+        self.assertFalse(gate(38.83, 38.5, True))
+        self.assertFalse(gate(60.0, 49.0, True))
+        self.assertTrue(gate(42.0, 49.0, False))
+
     def test_episode04_story_plan_has_twelve_scene_fit_beats(self) -> None:
         episode_path = ROOT / "episode_plans" / "EP04_shipping_container.json"
         episode = json.loads(episode_path.read_text(encoding="utf-8"))
