@@ -113,7 +113,7 @@ class ExplainerStudioNotebookTests(unittest.TestCase):
             ]
             with self.assertRaisesRegex(ValueError, "Duplicate scene number"):
                 helpers["_pip_validate_scene_rename_map"](folder, duplicate, 2)
-            with self.assertRaisesRegex(ValueError, "cover every video file"):
+            with self.assertRaisesRegex(ValueError, "mapping must contain exactly 2 rows"):
                 helpers["_pip_validate_scene_rename_map"](folder, duplicate[:1], 2)
 
 
