@@ -121,7 +121,7 @@ class PlannerDurationContractTests(unittest.TestCase):
         with patch.dict(os.environ, {"MYSTERY_PLANNER_PROFILE": "pip_pattern_explainer"}):
             prompt = planner._make_prompt("Why airplane windows have tiny holes", 18)
         self.assertIn("hard acceptance gate is 140–200 words", prompt)
-        self.assertIn("preferred total is 150–190", prompt)
+        self.assertIn("aim for 150–190 words total (preferred)", prompt)
         self.assertNotIn("never exceed 120 words under any circumstance", prompt)
 
     def test_explainer_validator_checks_the_requested_scene_count(self):
