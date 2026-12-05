@@ -107,6 +107,23 @@ class PlannerDurationContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "total is 180 words"):
             planner._validate_explainer_narration(candidate, expected_scene_count=12)
 
+    def test_eighteen_scene_explainer_uses_expanded_word_budget(self):
+        narration = "I show you how devices can change the way we work."
+        candidate = SimpleNamespace(scenes=[
+            SimpleNamespace(narration=narration) for _ in range(18)
+        ])
+        # 18 x 11 words = 198: above the preferred 150–190 target, but
+        # inside EP06's hard 140–200 acceptance range.
+        planner._validate_explainer_narration(candidate, expected_scene_count=18)
+        self.assertEqual(sum(planner._narration_word_counts(candidate)), 198)
+
+    def test_eighteen_scene_prompt_does_not_reuse_twelve_scene_word_budget(self):
+        with patch.dict(os.environ, {"MYSTERY_PLANNER_PROFILE": "pip_pattern_explainer"}):
+            prompt = planner._make_prompt("Why airplane windows have tiny holes", 18)
+        self.assertIn("hard acceptance gate is 140–200 words", prompt)
+        self.assertIn("preferred total is 150–190", prompt)
+        self.assertNotIn("never exceed 120 words under any circumstance", prompt)
+
     def test_explainer_validator_checks_the_requested_scene_count(self):
         candidate = SimpleNamespace(scenes=[
             SimpleNamespace(narration="I show you this mouse, and we trace change.")
