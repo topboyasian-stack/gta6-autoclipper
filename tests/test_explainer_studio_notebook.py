@@ -27,6 +27,23 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
 
         self.assertGreater(code_cells, 0, "The notebook must contain executable Python cells.")
 
+
+    def test_ep06_drive_folder_setup_and_approval_guard(self) -> None:
+        notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+        setup = next(cell for cell in notebook["cells"] if cell.get("id") == "ep06-drive-folder-setup")
+        setup_source = "".join(setup.get("source", []))
+        runner = next(cell for cell in notebook["cells"] if cell.get("id") == "explainer-studio-runner")
+        runner_source = "".join(runner.get("source", []))
+
+        self.assertIn("20261205_EP06_Why_Airplane_Windows_Have_Tiny_Holes", setup_source)
+        self.assertIn("EXPECTED_FLOW_SCENES = 18", setup_source)
+        self.assertIn("flow_clips_dir.mkdir(parents=True, exist_ok=True)", setup_source)
+        self.assertIn("scene_01.mp4 through scene_18.mp4", setup_source)
+        self.assertIn('WORKFLOW_MODE = "reassemble_existing"', runner_source)
+        self.assertIn("REASSEMBLY_APPROVED = False", runner_source)
+        self.assertIn("Final assembly is locked.", runner_source)
+        self.assertIn("DRIVE_FLOW_CLIPS_DIR.mkdir(parents=True, exist_ok=True)", runner_source)
+
     def test_missing_gemini_key_preflight_precedes_installs_and_media_backup(self) -> None:
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
         source = "\n".join(
@@ -187,8 +204,11 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
             for cell in notebook.get("cells", [])
         )
         self.assertIn("FLOW_NATIVE_NARRATION_MODE = True", source)
-        self.assertIn('FLOW_PIP_VOICE_NAME = "Pip Narrator"', source)
-        self.assertIn("@Voice: {FLOW_PIP_VOICE_NAME}", source)
+        self.assertIn('VOICE = "Pip (native Flow character speech)"', source)
+        self.assertIn("FLOW_PIP_VOICE_NAME = VOICE", source)
+        self.assertIn("FLOW NATIVE CHARACTER SPEECH: Pip is visible on-screen", source)
+        self.assertNotIn("Add → Voices → Create New Voice", source)
+        self.assertNotIn("@Voice:", source)
         self.assertIn("prepare_flow_native_audio_from_clips()", source)
         self.assertIn("Whisper captions/transcript were generated from the actual Flow audio", source)
         self.assertIn("Edge-TTS fallback is disabled", source)
