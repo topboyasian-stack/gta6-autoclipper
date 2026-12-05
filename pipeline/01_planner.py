@@ -120,6 +120,20 @@ Tone: suspenseful, grounded, cinematic, intelligent.
         beat_duration = 8
         runtime_rule = "Target runtime is approximately <<EXPECTED_SECONDS>> seconds; keep it suitable for a vertical YouTube Short."
         arc_rules = "Build one clear story arc: hook, escalation, discovery or reversal, and satisfying ending/payoff."
+    if profile in {"pip_pattern_explainer", "educational_explainer", "pip_pattern"} and int(scene_count) != 12:
+        runtime_rule = (
+            f"Target finished narration across {int(scene_count)} scenes is about 60–90 seconds. "
+            "For the current 18-scene EP06 format, target 150–190 spoken words; the hard acceptance gate is 140–200 words. "
+            "Each scene still has a strict 7–11 word bound."
+        )
+        arc_rules = f"""
+- Teach one clear mechanism in a coherent {int(scene_count)}-scene route: hook and question; the relevant context; how the mechanism works; a concrete cause-and-effect demonstration; why the mechanism matters; a useful takeaway; and a distinctive topic-linked follow invitation in the final scene.
+- Keep one continuous spoken passage, with causal or explanatory links between adjacent scenes. Do not write disconnected slide captions or repeat the topic introduction.
+- For 18-scene EP06, aim for 150–190 words total (preferred); hard acceptance is 140–200 words. Every scene must contain 7–11 spoken words.
+- Keep the full narration within 60–90 seconds at a natural, neutral pace. Never ask speech to accelerate to fix an overlong script.
+- Pip is the visible on-screen host and speaks in first person. Include I, we, and you naturally across the complete script.
+- Every scene shows Pip interacting physically in a specific, grounded environment with foreground, midground and background detail. Keep character, location and screen-direction continuity.
+""".strip()
     prompt = """
 <<CHANNEL_BRIEF>>
 
@@ -142,9 +156,7 @@ REFERENCE_STICK_FLOW_V1 CONTRACT:
 - Write one continuous narrator voiceover, not character dialogue. Each scene narration must connect grammatically or causally to adjacent scenes; do not reset the explanation at each cut.
 - For every scene, specify physical location, foreground activity, midground activity, background architecture/life, Pip's ground contact, active movement, and continuity from the prior/next beat.
 - Every scene's start_frame_prompt and motion_prompt must explicitly prohibit blank/plain backgrounds, isolated props, floating feet, and static centered posing.
-- For Pip's 12-scene explainer, aim for 9–10 spoken words per scene (strictly 7–11) and 110–116 words total
-  (hard acceptance gate 105–120). Count every scene narration and the combined total before responding; trim
-  adjectives, repeated phrases, and filler so the combined narration never exceeds 120 words. No scene may be a disconnected slide caption.
+- For Pip explainers, use 7–11 spoken words in every scene. For 12 scenes, the hard total is 105–120 (preferred 110–116). For 18-scene EP06, the preferred total is 150–190 and the hard total is 140–200. Follow the limits for the requested scene count; do not apply the 12-scene total to an 18-scene episode. No scene may be a disconnected slide caption.
 - narration_script must equal the scene narrations joined in order.
 - Include 1–4 recurring characters with stable, specific visual descriptions and continuity anchors.
 - Every scene must contain a vertical 9:16 starting-frame prompt and a separate concise motion prompt.
@@ -533,10 +545,14 @@ def generate_episode(
             package = candidate_package
             used_model = model
             final_word_count = sum(_narration_word_counts(package))
-            if not 110 <= final_word_count <= 116:
+            hard_min_words, hard_max_words, preferred_min_words, preferred_max_words = (
+                _pip_narration_word_budget(len(package.scenes))
+            )
+            if not preferred_min_words <= final_word_count <= preferred_max_words:
                 print(
                     f"Gemini planner: accepted {final_word_count} words within the hard "
-                    "105–120 gate; preferred target is 110–116. No filler or extra retry added.",
+                    f"{hard_min_words}–{hard_max_words} gate for {len(package.scenes)} scenes; "
+                    f"preferred target is {preferred_min_words}–{preferred_max_words}. No filler or extra retry added.",
                     flush=True,
                 )
             print(f"Gemini planner: validated {len(package.scenes)} scenes.", flush=True)
