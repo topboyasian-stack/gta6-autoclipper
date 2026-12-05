@@ -279,6 +279,18 @@ def _narration_word_counts(package: EpisodePackage) -> list[int]:
     return [len(scene.narration.strip().split()) for scene in package.scenes]
 
 
+def _pip_narration_word_budget(scene_count: int) -> tuple[int, int, int, int]:
+    """Return hard-min, hard-max, preferred-min and preferred-max for Pip scene counts."""
+    count = int(scene_count)
+    if count == 12:
+        return 105, 120, 110, 116
+    if count == 18:
+        return 140, 200, 150, 190
+    # For other custom counts, preserve the 7–11 words/scene contract without
+    # applying an impossible fixed 105–120 total to shorter or longer plans.
+    return count * 7, count * 11, count * 8, count * 10
+
+
 def _validate_explainer_narration(
     package: EpisodePackage,
     expected_scene_count: int | None = None,
@@ -311,14 +323,15 @@ def _validate_explainer_narration(
         and scene_word_counts == ep04_scene_word_targets
     )
 
+    hard_min_words, hard_max_words, _, _ = _pip_narration_word_budget(len(scene_word_counts))
     issues = []
-    if not (105 <= total_words <= 120 or is_ep04_scene_aligned_story):
+    if not (hard_min_words <= total_words <= hard_max_words or is_ep04_scene_aligned_story):
         issues.append(
-            f"total is {total_words} words; the absolute safety gate is 105–120, "
-            "except the curated Episode 04 story contract is exactly 92"
+            f"total is {total_words} words; the safety gate for {len(scene_word_counts)} scenes is "
+            f"{hard_min_words}–{hard_max_words}, except the curated Episode 04 story contract is exactly 92"
         )
     # The 92-word scene-fit exception applies only to the checked-in Episode 04 story.
-    # All other Pip episodes retain the 105–120 and 7–11 word safety contract.
+    # Twelve-scene Shorts retain 105–120 words; expanded EP06 uses 140–200.
     invalid_scenes = [
         f"{index}:{count}"
         for index, count in enumerate(scene_word_counts, start=1)
