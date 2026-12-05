@@ -51,7 +51,7 @@ class Episode04ShippingContainerTests(unittest.TestCase):
         spec.loader.exec_module(planner)
         planner._validate_explainer_narration(self.plan, expected_scene_count=12)
 
-    def test_notebook_is_preconfigured_to_resume_only_episode04(self) -> None:
+    def test_notebook_defaults_to_ep06_and_preserves_episode04_assets(self) -> None:
         notebook = json.loads(NOTEBOOK_PATH.read_text(encoding="utf-8"))
         source = "\n".join(
             "".join(cell.get("source", []))
@@ -59,10 +59,10 @@ class Episode04ShippingContainerTests(unittest.TestCase):
             else cell.get("source", "")
             for cell in notebook.get("cells", [])
         )
-        self.assertIn(f'TOPIC = "{EXPECTED_TOPIC}"', source)
+        self.assertIn('TOPIC = "Why Airplane Windows Have Tiny Holes: how a tiny vent equalises pressure and how layered window panes protect passengers."', source)
         self.assertIn(
-            'RESUME_PROJECT_ID = "20261130_130000_explainer_2d_EP04_'
-            'How_the_shipping_container_quietly_rewired_ports_ships_trucks_and_cities"',
+            'RESUME_PROJECT_ID = "20261205_EP06_Why_Airplane_Windows_Have_Tiny_Holes"'
+            
             source,
         )
         self.assertIn('ROOT / "episode_plans" / "EP04_shipping_container.json"', source)
