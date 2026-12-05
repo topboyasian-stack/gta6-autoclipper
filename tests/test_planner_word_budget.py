@@ -173,7 +173,7 @@ class PipWordBudgetTests(unittest.TestCase):
         from pipeline.models import EpisodePackage
 
         package = EpisodePackage.model_validate(self.make_payload([8] * 4 + [9] * 8))
-        with self.assertRaisesRegex(ValueError, "absolute safety gate is 105–120"):
+        with self.assertRaisesRegex(ValueError, "the safety gate for 12 scenes is 105–120"):
             planner._validate_explainer_narration(package, expected_scene_count=12)
 
     def test_main_rejects_an_invalid_saved_pip_plan_before_reuse(self) -> None:
