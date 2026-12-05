@@ -53,16 +53,18 @@ class Episode04ShippingContainerTests(unittest.TestCase):
 
     def test_notebook_defaults_to_ep06_and_preserves_episode04_assets(self) -> None:
         notebook = json.loads(NOTEBOOK_PATH.read_text(encoding="utf-8"))
-        source = "\n".join(
+        source = "\\n".join(
             "".join(cell.get("source", []))
             if isinstance(cell.get("source", []), list)
             else cell.get("source", "")
             for cell in notebook.get("cells", [])
         )
-        self.assertIn('TOPIC = "Why Airplane Windows Have Tiny Holes: how a tiny vent equalises pressure and how layered window panes protect passengers."', source)
         self.assertIn(
-            'RESUME_PROJECT_ID = "20261205_EP06_Why_Airplane_Windows_Have_Tiny_Holes"'
-            
+            'TOPIC = "Why Airplane Windows Have Tiny Holes: how a tiny vent equalises pressure and how layered window panes protect passengers."',
+            source,
+        )
+        self.assertIn(
+            'RESUME_PROJECT_ID = "20261205_EP06_Why_Airplane_Windows_Have_Tiny_Holes"',
             source,
         )
         self.assertIn('ROOT / "episode_plans" / "EP04_shipping_container.json"', source)
@@ -73,11 +75,7 @@ class Episode04ShippingContainerTests(unittest.TestCase):
 
         runner = next(
             cell for cell in notebook.get("cells", [])
-            if cell.get("cell_type") == "code" and "TOPIC =" in (
-                "".join(cell.get("source", []))
-                if isinstance(cell.get("source", []), list)
-                else cell.get("source", "")
-            )
+            if cell.get("cell_type") == "code" and cell.get("id") == "explainer-studio-runner"
         )
         runner_source = runner.get("source", "")
         runner_source = "".join(runner_source) if isinstance(runner_source, list) else runner_source
