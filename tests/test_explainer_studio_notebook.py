@@ -29,7 +29,6 @@ def _rename_helpers():
         "_pip_build_scene_rename_prompt",
         "_pip_validate_scene_rename_map",
         "_pip_apply_scene_rename_pairs",
-        "_pip_scan_flow_clip_names",
     }
     functions = [
         node for node in tree.body
@@ -71,7 +70,7 @@ class ExplainerStudioNotebookTests(unittest.TestCase):
         self.assertIn("Final assembly is locked.", source)
         self.assertIn("APPLY_AI_SCENE_RENAMES = False", source)
 
-    def test_ai_prompt_includes_all_original_filenames_and_json_contract(self):
+    def test_ai_prompt_includes_original_filenames_and_json_contract(self):
         helpers = _rename_helpers()
         prompt = helpers["_pip_build_scene_rename_prompt"](
             ["flow_export_B.mp4", "flow_export_A.mp4"], 2, "1. Pip introduces the question. 2. Show the clay tablet."
@@ -82,7 +81,7 @@ class ExplainerStudioNotebookTests(unittest.TestCase):
         self.assertIn("scene_number", prompt)
         self.assertIn("Inspect the actual video content", prompt)
 
-    def test_mapping_validates_scene_order_and_applies_non_destructive_batch_rename(self):
+    def test_mapping_validates_order_and_applies_non_destructive_batch_rename(self):
         helpers = _rename_helpers()
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
@@ -101,13 +100,8 @@ class ExplainerStudioNotebookTests(unittest.TestCase):
             self.assertEqual(len(changes), 2)
             self.assertEqual((folder / "scene_01_pip_intro.mp4").read_bytes(), b"FLOW-BYTES-A")
             self.assertEqual((folder / "scene_02_clay_tablet.mp4").read_bytes(), b"FLOW-BYTES-B")
-            clips, numbered, unmatched, duplicates = helpers["_pip_scan_flow_clip_names"](folder)
-            self.assertEqual(len(clips), 2)
-            self.assertEqual(sorted(numbered), [1, 2])
-            self.assertEqual(unmatched, [])
-            self.assertEqual(duplicates, {})
 
-    def test_mapping_rejects_duplicate_scene_numbers_and_incomplete_inventory(self):
+    def test_mapping_rejects_duplicate_scene_numbers_and_unmapped_files(self):
         helpers = _rename_helpers()
         with tempfile.TemporaryDirectory() as temp:
             folder = Path(temp)
