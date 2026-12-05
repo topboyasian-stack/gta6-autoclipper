@@ -88,8 +88,8 @@ class ExplainerStudioNotebookTests(unittest.TestCase):
             (folder / "flow_export_b.mp4").write_bytes(b"FLOW-BYTES-B")
             (folder / "flow_export_a.mp4").write_bytes(b"FLOW-BYTES-A")
             mapping = [
-                {"original_filename": "flow_export_b.mp4", "scene_number": 2, "description": "clay_tablet"},
-                {"original_filename": "flow_export_a.mp4", "scene_number": 1, "description": "pip_intro"},
+                {"original_filename": "flow_export_b.mp4", "scene_number": 2, "description": "clay_tablet", "confidence": "high"},
+                {"original_filename": "flow_export_a.mp4", "scene_number": 1, "description": "pip_intro", "confidence": "high"},
             ]
             pairs = helpers["_pip_validate_scene_rename_map"](folder, mapping, 2)
             self.assertEqual(
@@ -108,8 +108,8 @@ class ExplainerStudioNotebookTests(unittest.TestCase):
             (folder / "a.mp4").write_bytes(b"A")
             (folder / "b.mp4").write_bytes(b"B")
             duplicate = [
-                {"original_filename": "a.mp4", "scene_number": 1, "description": "one"},
-                {"original_filename": "b.mp4", "scene_number": 1, "description": "duplicate"},
+                {"original_filename": "a.mp4", "scene_number": 1, "description": "one", "confidence": "high"},
+                {"original_filename": "b.mp4", "scene_number": 1, "description": "duplicate", "confidence": "high"},
             ]
             with self.assertRaisesRegex(ValueError, "Duplicate scene number"):
                 helpers["_pip_validate_scene_rename_map"](folder, duplicate, 2)
