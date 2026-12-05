@@ -120,9 +120,12 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertTrue(namespace["narration_scene_audio_passes"](2.90, 9))
         self.assertIn("apad=whole_dur={td:.3f}", runner_source)
         self.assertIn("silence is padded until that scene", runner_source)
+        compact_runner_source = "\n".join(
+            line.strip() for line in runner_source.splitlines() if line.strip()
+        )
         self.assertIn(
-            "narration_scene_audio_passes(\n                        probe_media_duration(wav_path), len(narration.split())",
-            runner_source,
+            "narration_scene_audio_passes(\nprobe_media_duration(wav_path), len(narration.split())",
+            compact_runner_source,
         )
         self.assertIn("tpad=stop_mode=clone:stop_duration", runner_source)  # final mux only; tiny container drift
         fit_helper = next(
@@ -211,7 +214,7 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertNotIn("@Voice:", source)
         self.assertIn("prepare_flow_native_audio_from_clips()", source)
         self.assertIn("Whisper captions/transcript were generated from the actual Flow audio", source)
-        self.assertIn("Edge-TTS fallback is disabled", source)
+        self.assertIn("External Edge-TTS synthesis, probing, and fallback are disabled.", source)
         self.assertIn("FLOW_NATIVE_TRANSCRIPT_MIN_MATCH", source)
         self.assertIn("flow_native_voice_check.json", source)
         self.assertIn("No external voice will be substituted", source)
@@ -253,7 +256,7 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
         self.assertIn('applied_narration_revision != EP04_NARRATION_REVISION', runner_source)
         self.assertIn("Original episode plan backed up to", runner_source)
         self.assertIn("Only narration text changed; Flow prompts and scene assets were preserved.", runner_source)
-        self.assertIn("AUDIO_PROFILE_VERSION = \"andrew-steady-pace-voice-lock-v3\"", runner_source)
+        self.assertIn('AUDIO_PROFILE_VERSION = "pip-flow-native-character-speech-v2"', runner_source)
 
     def test_interrupted_tts_manifest_rate_is_reused_without_profile_sidecar(self) -> None:
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
@@ -272,9 +275,9 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
 
     def test_colab_requirements_exclude_conflicting_backend_pins(self) -> None:
         requirements = (ROOT / "requirements-colab.txt").read_text(encoding="utf-8").lower()
-        for package in ("google-genai==", "pydantic==", "python-dotenv==", "edge-tts==", "faster-whisper==", "av=="):
+        for package in ("google-genai==", "pydantic==", "python-dotenv==", "faster-whisper==", "av=="):
             self.assertIn(package, requirements)
-        for package in ("fastapi", "uvicorn", "python-multipart", "google-auth==", "google-auth-httplib2=="):
+        for package in ("fastapi", "uvicorn", "python-multipart", "google-auth==", "google-auth-httplib2==", "edge-tts=="):
             self.assertNotIn(package, requirements)
 
 
@@ -329,31 +332,22 @@ class ExplainerStudioNotebookSyntaxTests(unittest.TestCase):
             else cell.get("source", "")
             for cell in notebook.get("cells", [])
         )
-        recovery_start = source.index(
-            "if not narration_timing_passes(timing_metrics):\n        timing_failures ="
+        self.assertIn(
+            "if not FLOW_NATIVE_NARRATION_MODE and not narration_timing_passes(timing_metrics):",
+            source,
         )
-        recovery_end = source.index(
-            "\n    if not narration_timing_passes(timing_metrics):\n        timing_report_path =",
-            recovery_start,
-        )
-        recovery = source[recovery_start:recovery_end]
-
-        self.assertIn('NARRATION_TTS_RATE = "-14%"', source)
-        self.assertIn("suggest_narration_tts_rate(", recovery)
-        self.assertIn("target_wpm =", recovery)
-        self.assertNotIn('NARRATION_TTS_RATE = "-16%"', recovery)
-        self.assertIn('"MYSTERY_TTS_RATE": NARRATION_TTS_RATE', source)
-        self.assertIn('env["MYSTERY_TTS_RATE"] = NARRATION_TTS_RATE', recovery)
-        self.assertIn('"--stage", "audio"', recovery)
-        self.assertIn('"--force-audio"', recovery)
-        self.assertNotIn('"--stage", "plan"', recovery)
+        self.assertIn("timing_retry_backup =", source)
+        self.assertIn('shutil.copytree(str(media_dir), str(backup_dir), dirs_exist_ok=True)', source)
+        self.assertIn("The approved script will be kept", source)
+        self.assertIn("Gemini planning will not be called.", source)
         self.assertNotIn("retry_plan_cmd", source)
         self.assertNotIn("retry_prepare_cmd", source)
-        self.assertIn("timing_retry_backup =", recovery)
-        self.assertIn('shutil.copytree(str(media_dir), str(backup_dir), dirs_exist_ok=True)', recovery)
-        self.assertIn("The approved script will be kept", recovery)
-        self.assertIn('saved_manifest.get("audio_pipeline_version") != 5', source)
-        self.assertIn('saved_manifest.get("tts_rate") != NARRATION_TTS_RATE', source)
+        # Flow-native Pip speech is the active mode; legacy selected-TTS
+        # recovery remains gated off while preserving the non-native path.
+        self.assertIn("if FLOW_NATIVE_NARRATION_MODE:", source)
+        self.assertIn("No external narrator was started", source)
+        self.assertNotIn('"--stage", "plan"', source)
+
 
     def test_topic_audio_caption_fixes_are_present(self) -> None:
         notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
