@@ -219,7 +219,7 @@ class GeminiKeyResolutionTests(unittest.TestCase):
         self.assertIn('Path("/content/gta6-autoclipper/.env")', self.source)
         self.assertIn('Path("/content/.env")', self.source)
         self.assertIn('Path("/content/drive/MyDrive/GTA6_AutoClipper/.env")', self.source)
-        self.assertIn('RESUME_PROJECT_ID = "20261130_130000_explainer_2d_EP04_How_the_shipping_container_quietly_rewired_ports_ships_trucks_and_cities"', self.source)
+        self.assertIn('RESUME_PROJECT_ID = "20261205_EP06_Why_Airplane_Windows_Have_Tiny_Holes"', self.source)
 
 
 if __name__ == "__main__":
